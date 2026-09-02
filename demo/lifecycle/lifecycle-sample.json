@@ -1,12 +1,12 @@
 {
   "stage_1_raw_span": {
-    "traceId": "d0eb9fe3364778ceaa12ea16b2531127",
-    "spanId": "858c7b64f1816981",
-    "parentSpanId": "026e7d465420a14b",
+    "traceId": "719ff26ce917dd8acb4e8beb716b9caf",
+    "spanId": "127a5159de591f71",
+    "parentSpanId": "51d26044a8d887e8",
     "name": "chat claude-sonnet-5",
     "kind": "SPAN_KIND_CLIENT",
-    "startTimeUnixNano": "1788348299951385805",
-    "endTimeUnixNano": "1788348299952683265",
+    "startTimeUnixNano": "1788356203343973056",
+    "endTimeUnixNano": "1788356203345313148",
     "attributes": [
       {
         "key": "gen_ai.operation.name",
@@ -41,13 +41,13 @@
       {
         "key": "gen_ai.agent.call.id",
         "value": {
-          "stringValue": "01a061dd-7aab-7796-8c24-2c9e5f204721"
+          "stringValue": "01a06256-134b-724f-9d96-c1830f26b9dd"
         }
       },
       {
         "key": "gen_ai.conversation.id",
         "value": {
-          "stringValue": "01a061dd-7aab-7796-8c24-2c9fddecbe05"
+          "stringValue": "01a06256-134b-724f-9d96-c184ef4091a7"
         }
       },
       {
@@ -71,7 +71,7 @@
       {
         "key": "gen_ai.output.messages",
         "value": {
-          "stringValue": "[{\"role\":\"assistant\",\"parts\":[{\"type\":\"tool_call\",\"id\":\"pyd_ai_c760aa6c482b4b03ba611b1274a16840\",\"name\":\"lookup_order\",\"arguments\":{\"order_id\":49475}}]}]"
+          "stringValue": "[{\"role\":\"assistant\",\"parts\":[{\"type\":\"tool_call\",\"id\":\"pyd_ai_6bc25e4a097e4c0bb8e7593902882476\",\"name\":\"lookup_order\",\"arguments\":{\"order_id\":49475}}]}]"
         }
       },
       {
@@ -111,72 +111,94 @@
   "stage_1_span_count_for_case": 12,
   "stage_2_events": [
     {
-      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
       "kind": "agent_start",
       "activity": "agent_start",
-      "ts": 1788348299948480524
+      "ts": 1788356203340800091,
+      "source": "pydantic_ai",
+      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf",
+      "span_id": "51d26044a8d887e8"
     },
     {
-      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
       "kind": "call_llm",
       "activity": "call_llm",
-      "ts": 1788348299951385805,
+      "ts": 1788356203343973056,
       "in_tokens": 3421,
       "out_tokens": 505,
       "provider": "function",
-      "model": "claude-sonnet-5"
+      "model": "claude-sonnet-5",
+      "source": "pydantic_ai",
+      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf",
+      "span_id": "127a5159de591f71"
     },
     {
-      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
       "kind": "execute_tool",
       "activity": "lookup_order",
-      "ts": 1788348299954128511,
-      "args": "{\"order_id\":49475}"
+      "ts": 1788356203347144402,
+      "args": "{\"order_id\":49475}",
+      "source": "pydantic_ai",
+      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf",
+      "span_id": "7160434540f24d93"
     },
     {
-      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
       "kind": "gate_decision",
       "activity": "lookup_order",
-      "ts": 1788348299954363549,
-      "verdict": "allow"
+      "ts": 1788356203347501282,
+      "verdict": "allow",
+      "source": "aelio_gate",
+      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf"
     },
     {
-      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
       "kind": "call_llm",
       "activity": "call_llm",
-      "ts": 1788348299956839317,
+      "ts": 1788356203350685688,
       "in_tokens": 5876,
       "out_tokens": 412,
       "provider": "function",
-      "model": "claude-sonnet-5"
+      "model": "claude-sonnet-5",
+      "source": "pydantic_ai",
+      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf",
+      "span_id": "a91bcfe40ec13564"
     },
     {
-      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
       "kind": "execute_tool",
       "activity": "check_inventory",
-      "ts": 1788348299959380085,
-      "args": "{\"sku\":\"LAP-14\"}"
+      "ts": 1788356203354844393,
+      "args": "{\"sku\":\"LAP-14\"}",
+      "source": "pydantic_ai",
+      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf",
+      "span_id": "9e41ad9ebe5bd3ee"
     },
     {
-      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
       "kind": "gate_decision",
       "activity": "check_inventory",
-      "ts": 1788348299959684534,
-      "verdict": "allow"
+      "ts": 1788356203355302653,
+      "verdict": "allow",
+      "source": "aelio_gate",
+      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf"
     },
     {
-      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
       "kind": "call_llm",
       "activity": "call_llm",
-      "ts": 1788348299962242290,
+      "ts": 1788356203358533539,
       "in_tokens": 8903,
       "out_tokens": 443,
       "provider": "function",
-      "model": "claude-sonnet-5"
+      "model": "claude-sonnet-5",
+      "source": "pydantic_ai",
+      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf",
+      "span_id": "89d0e221609940dd"
     }
   ],
   "stage_3_case": {
-    "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+    "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
     "path": [
       "lookup_order",
       "check_inventory",
@@ -226,11 +248,11 @@
     "spend_share": 0.2479,
     "spend_known": true,
     "sample_cases": [
-      "01a061dd-7a89-7292-a31d-439af171595d",
-      "01a061dd-7aab-7796-8c24-2c9fddecbe05",
-      "01a061dd-7b36-72c4-8b8f-5ce64bb538f5",
-      "01a061dd-7bf7-758e-9b3f-8e0a02c1239d",
-      "01a061dd-7c25-72ef-bf94-a5ac42991c68"
+      "01a06256-132c-7687-ac45-5daf5110ce7a",
+      "01a06256-134b-724f-9d96-c184ef4091a7",
+      "01a06256-13da-7758-901b-883d60d641b0",
+      "01a06256-148c-7322-a446-74d28c7e67ef",
+      "01a06256-14b1-72a0-9234-df6fe52b3957"
     ]
   },
   "stage_5_finding": {
@@ -241,11 +263,11 @@
     "impact_tokens": 103567,
     "impact_cost": 0.3551836428571428,
     "sample_cases": [
-      "01a061dd-7b14-759b-8489-96810d883f53",
-      "01a061dd-7e24-704d-ab35-a4110ac7bffa",
-      "01a061dd-7f68-75a0-843f-47ef51ee8a05",
-      "01a061dd-8105-7523-8c54-a5260c67faed",
-      "01a061dd-814b-712a-97d8-662dadb9472a"
+      "01a06256-13b5-708e-8b31-ff09d7c05f03",
+      "01a06256-1673-710d-90c6-d3707355181e",
+      "01a06256-1794-76ae-ada2-0cdc4a9057ee",
+      "01a06256-191e-7434-936d-dcaa868221a9",
+      "01a06256-1969-74e0-a89a-218c6ccd2a0c"
     ]
   },
   "stage_6_rule_results": [
@@ -257,8 +279,8 @@
       "held_ratio": 0.9090909090909091,
       "violations": 2,
       "example_cases": [
-        "01a061dd-7cf2-77c6-a6b0-1be19adceb92",
-        "01a061dd-7d4c-7415-b106-6ef4883538cb"
+        "01a06256-1565-751f-b583-0a02161a983a",
+        "01a06256-15b6-7435-a8c7-5c24f37fff47"
       ]
     },
     {
@@ -296,9 +318,9 @@
       "held_ratio": 0.8083333333333333,
       "violations": 23,
       "example_cases": [
-        "01a061dd-7aab-7796-8c24-2c9fddecbe05",
-        "01a061dd-7aec-7537-9e7f-49b435d05eed",
-        "01a061dd-7b5d-70ef-9b34-926732e6889f"
+        "01a06256-134b-724f-9d96-c184ef4091a7",
+        "01a06256-1393-75ca-a301-b24cff3f8e90",
+        "01a06256-1401-7748-b884-d28d716cae44"
       ]
     },
     {
@@ -309,9 +331,9 @@
       "held_ratio": 0.925,
       "violations": 9,
       "example_cases": [
-        "01a061dd-8105-7523-8c54-a5260c67faed",
-        "01a061dd-814b-712a-97d8-662dadb9472a",
-        "01a061dd-81cd-752a-b1a3-49eff9d73e05"
+        "01a06256-191e-7434-936d-dcaa868221a9",
+        "01a06256-1969-74e0-a89a-218c6ccd2a0c",
+        "01a06256-1a0c-725a-b7b0-dd7d2d4f0f5c"
       ]
     }
   ],
@@ -387,18 +409,18 @@
     }
   },
   "stage_9_gate_decision": {
-    "ts": 1788348300545393885,
+    "ts": 1788356203889526675,
     "session": "shop_0016",
     "tool": "issue_refund",
     "verdict": "block",
     "rule": "R-01",
     "message": "issue_refund requires verify_eligibility earlier in this case.",
-    "trace_id": "96d96fb7e4a155f58cc6896f97bfe62e"
+    "trace_id": "1fea2c397f3809b1dc59c7ea3c8db85d"
   },
   "stage_9_audit_span": {
     "name": "aelio.gate.decision",
-    "startTimeUnixNano": "1788348300545393885",
-    "endTimeUnixNano": "1788348300545393885",
+    "startTimeUnixNano": "1788356203889526675",
+    "endTimeUnixNano": "1788356203889526675",
     "attributes": [
       {
         "key": "aelio.gate.verdict",
@@ -431,7 +453,7 @@
         }
       }
     ],
-    "traceId": "96d96fb7e4a155f58cc6896f97bfe62e"
+    "traceId": "1fea2c397f3809b1dc59c7ea3c8db85d"
   },
   "stage_9_block_payload_to_model": {
     "error": "constraint_violation",
