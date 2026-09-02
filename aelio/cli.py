@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from . import __version__
@@ -24,8 +25,39 @@ def _cmd_generate(args) -> int:
     return 0
 
 
-def _cmd_analyze(args) -> int:
+def _cmd_store(args) -> int:
+    """Normalize a spool (any convention) into the unified Parquet store."""
+    from .store import describe, write_parquet
     if args.abm_csv:
+        events = load_abm_csv(args.source)
+        skipped, raw_bytes = [], os.path.getsize(args.source)
+    else:
+        res = read_folder(args.source)
+        if not res.ok:
+            print(f"error: no usable OTLP trace files in {args.source!r}", file=sys.stderr)
+            return 2
+        events, skipped = res.events, res.files_skipped
+        raw_bytes = sum(os.path.getsize(os.path.join(args.source, f))
+                        for f in os.listdir(args.source) if f.endswith(".json"))
+    write_parquet(events, args.out)
+    d = describe(args.out)
+    print(f"{d['events']:,} events from {d['cases']:,} cases -> {args.out}")
+    print("  sources: " + ", ".join(f"{k}={v:,}" for k, v in sorted(d["sources"].items())))
+    print("  kinds:   " + ", ".join(f"{k}={v:,}" for k, v in sorted(d["kinds"].items())))
+    if raw_bytes:
+        print(f"  size:    {raw_bytes / 1e6:.2f} MB raw -> {d['bytes'] / 1e6:.2f} MB stored "
+              f"({d['bytes'] / raw_bytes:.1%} of the raw spool)")
+    if skipped:
+        print(f"  skipped {len(skipped)} unreadable files", file=sys.stderr)
+    return 0
+
+
+def _cmd_analyze(args) -> int:
+    if args.folder.endswith(".parquet"):
+        from .store import read_parquet
+        events = read_parquet(args.folder)
+        quality = None
+    elif args.abm_csv:
         events = load_abm_csv(args.folder)
         quality = None
     else:
@@ -73,6 +105,14 @@ def _cmd_analyze(args) -> int:
         with open(args.report, "w") as f:
             f.write(html)
         print(f"report -> {args.report}")
+    if args.dashboard:
+        from .dashboard import render_dashboard
+        html = render_dashboard(cases, rows, findings, quality, divergence,
+                                title=args.title or "Aelio console",
+                                subtitle=args.subtitle or "")
+        with open(args.dashboard, "w") as f:
+            f.write(html)
+        print(f"dashboard -> {args.dashboard}")
     if args.xes:
         write_xes(events, args.xes)
         print(f"xes -> {args.xes}")
@@ -107,12 +147,20 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("folder")
     a.add_argument("--spec", help="constraints YAML for a divergence report")
     a.add_argument("--report", help="write a static HTML report here")
-    a.add_argument("--title", help="title for the HTML report")
+    a.add_argument("--dashboard", help="write the multi-view HTML console here")
+    a.add_argument("--title", help="title for the HTML report or console")
+    a.add_argument("--subtitle", help="subtitle chip shown in the console header")
     a.add_argument("--xes", help="export the event log as XES here")
     a.add_argument("--top", type=int, default=20)
     a.add_argument("--abm-csv", action="store_true",
                    help="treat FOLDER as an ABM-format CSV file")
     a.set_defaults(fn=_cmd_analyze)
+
+    st = sub.add_parser("store", help="normalize traces into the unified Parquet store")
+    st.add_argument("source", help="spool folder, or an ABM CSV with --abm-csv")
+    st.add_argument("--out", required=True, help="write the .parquet store here")
+    st.add_argument("--abm-csv", action="store_true")
+    st.set_defaults(fn=_cmd_store)
 
     i = sub.add_parser("ingest", help="run a live OTLP/HTTP intake endpoint")
     i.add_argument("--out", required=True, help="spool folder (analyze this later)")

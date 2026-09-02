@@ -324,8 +324,20 @@ XES/PM4Py interop; report numbers equal pipeline numbers.
 paper's real 371-case log and on live Pydantic AI 2.37 traces over protobuf
 OTLP.
 
+**Instrumentation coverage** (verified against spans captured from live
+libraries, not from documentation):
+
+| Library | Convention it emits | Status |
+|---|---|---|
+| Pydantic AI 2.37 (Logfire) | OTel GenAI, native | ✅ fixture-tested |
+| OpenLLMetry / Traceloop 0.62 | OTel GenAI (migrated) + `traceloop.*` extras | ✅ fixture-tested |
+| OpenInference 0.1.73 (Phoenix) | **No `gen_ai.*` at all** — `openinference.span.kind` routes, `llm.*` / `tool.*` carry the payload | ✅ fixture-tested via a dedicated adapter |
+| OpenAI Agents SDK | Its own tracing format, not OTel | ✗ needs a format reader |
+
 **Known limits**: freshness uses tool-run timestamps, not per-argument read
-times; LangGraph and OpenAI-Agents-SDK fixtures not yet recorded (the OpenAI
-SDK needs its own format adapter — it does not emit OTel); intake protobuf
-requires `opentelemetry-proto` (JSON always works); warn-level rule modes and
-constraint hot-reload are gate-core capabilities not yet surfaced in config.
+times; the OpenAI Agents SDK needs its own format reader (it does not emit
+OTel); intake protobuf requires `opentelemetry-proto` (JSON always works);
+warn-level rule modes and constraint hot-reload are gate-core capabilities not
+yet surfaced in config. **The raw spool stores accepted batches verbatim**, so
+content-bearing attributes land on disk even though no analysis reads them —
+redact at the exporter until an intake-side allowlist ships.

@@ -25,6 +25,37 @@ expensive tails, wasted spend), and a divergence report — the rules you
 *declared* versus what your agent *actually did*, plus rules mined from the log
 that nobody wrote down.
 
+## One schema for every convention
+
+Instrumentation libraries disagree about everything — OpenInference emits no
+`gen_ai.*` attribute at all, OpenLLMetry puts the framework where the spec
+wants the model vendor, cached tokens have four live spellings. Aelio
+normalizes all of it into one flat event schema and stores that, not the raw
+vendor JSON:
+
+```sh
+aelio store ./spool --out events.parquet
+aelio analyze events.parquet --spec constraints.yaml --dashboard console.html
+```
+
+```
+1,502 events from 120 cases -> events.parquet
+  sources: pydantic_ai=1,502
+  kinds:   agent_finish=120, agent_start=120, call_llm=691, execute_tool=571
+  size:    8.68 MB raw -> 0.04 MB stored (0.4% of the raw spool)
+```
+
+Eighteen columns, stable order, `source` keeping the provenance of every row.
+The content-bearing attributes are dropped at normalization rather than stored
+and ignored, which is why the store is ~200x smaller than the spool and why
+message text never reaches disk. It is a plain Parquet file, so DuckDB,
+ClickHouse, pandas and Spark read it without an ingest job:
+
+```sql
+SELECT source, activity, count(*) FROM read_parquet('events.parquet')
+WHERE kind = 'execute_tool' GROUP BY 1, 2;
+```
+
 ## Enforcement (aelio-gate)
 
 Any variant, edge or finding can become a rule in human-readable YAML, versioned
@@ -60,7 +91,36 @@ enforcement generates its own audit record.
   text, ever.
 - Data quality is a feature: missing usage reports as `unknown`, never `0`.
 
-## Live demo — the whole loop in one command
+## The full demo — a real agent, observed then governed
+
+```sh
+python demo/run_shop.py 120        # ~2 minutes
+```
+
+A shop-support agent with twelve tools and a real business domain (orders,
+inventory, customer tiers, refund windows) decides each step from what its
+tools actually return. Its policy has two bugs planted the way real policies
+have them — an "urgent" fast path that skips eligibility verification, and an
+uncapped knowledge-base retry. Aelio is not told about either.
+
+The run has two phases:
+
+- **Phase 1 — observe only.** No gate, nothing in the execution path. The
+  agent's bugs produce real violations. Written to `demo/shop-console.html`.
+- **Phase 2 — enforcing.** The same agent behind `aelio_gate` with the rules
+  an operator would write after reading phase 1. Written to
+  `demo/shop-console-gated.html`.
+
+Both phases export real OTLP over HTTP into the live intake, and every stage
+of the data lifecycle is snapshotted to `demo/lifecycle/` — see
+[DATA-LIFECYCLE.md](DATA-LIFECYCLE.md), where every JSON block is real
+captured output rather than an illustration.
+
+The console has six views: overview, process map (directly-follows graph),
+variants, session timelines with gate decisions inline, divergence, and the
+gate audit log. Add `--dashboard out.html` to any `aelio analyze` run.
+
+## Minimal demo — the loop in one command
 
 ```sh
 python demo/live_demo.py

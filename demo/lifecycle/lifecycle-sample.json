@@ -1,0 +1,443 @@
+{
+  "stage_1_raw_span": {
+    "traceId": "d0eb9fe3364778ceaa12ea16b2531127",
+    "spanId": "858c7b64f1816981",
+    "parentSpanId": "026e7d465420a14b",
+    "name": "chat claude-sonnet-5",
+    "kind": "SPAN_KIND_CLIENT",
+    "startTimeUnixNano": "1788348299951385805",
+    "endTimeUnixNano": "1788348299952683265",
+    "attributes": [
+      {
+        "key": "gen_ai.operation.name",
+        "value": {
+          "stringValue": "chat"
+        }
+      },
+      {
+        "key": "gen_ai.provider.name",
+        "value": {
+          "stringValue": "function"
+        }
+      },
+      {
+        "key": "gen_ai.system",
+        "value": {
+          "stringValue": "function"
+        }
+      },
+      {
+        "key": "gen_ai.request.model",
+        "value": {
+          "stringValue": "claude-sonnet-5"
+        }
+      },
+      {
+        "key": "gen_ai.agent.name",
+        "value": {
+          "stringValue": "shop-support-agent"
+        }
+      },
+      {
+        "key": "gen_ai.agent.call.id",
+        "value": {
+          "stringValue": "01a061dd-7aab-7796-8c24-2c9e5f204721"
+        }
+      },
+      {
+        "key": "gen_ai.conversation.id",
+        "value": {
+          "stringValue": "01a061dd-7aab-7796-8c24-2c9fddecbe05"
+        }
+      },
+      {
+        "key": "model_request_parameters",
+        "value": {
+          "stringValue": "{\"function_tools\":[{\"name\":\"lookup_order\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"lookup_customer\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"check_shipping\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"check_inventory\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"verify_eligibility\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"issue_refund\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"replace_item\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"apply_discount\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"search_kb\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"escalate_to_human\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"send_reply\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"close_ticket\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null}],\"native_tools\":[],\"tool_visibility\":{\"lookup_order\":\"visible\",\"lookup_customer\":\"visible\",\"check_shipping\":\"visible\",\"check_inventory\":\"visible\",\"verify_eligibility\":\"visible\",\"issue_refund\":\"visible\",\"replace_item\":\"visible\",\"apply_discount\":\"visible\",\"search_kb\":\"visible\",\"escalate_to_human\":\"visible\",\"send_reply\":\"visible\",\"close_ticket\":\"visible\"},\"revealed_tool_names\":[],\"deferred_capability_ids\":[],\"output_mode\":\"text\",\"output_object\":null,\"output_tools\":[],\"prompted_output_template\":null,\"allow_text_output\":true,\"allow_image_output\":false,\"instruction_parts\":null,\"thinking\":null}"
+        }
+      },
+      {
+        "key": "gen_ai.tool.definitions",
+        "value": {
+          "stringValue": "[{\"type\":\"function\",\"name\":\"lookup_order\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"lookup_customer\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"check_shipping\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"check_inventory\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"verify_eligibility\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"issue_refund\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"replace_item\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"apply_discount\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"search_kb\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"escalate_to_human\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"send_reply\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"close_ticket\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}}]"
+        }
+      },
+      {
+        "key": "gen_ai.input.messages",
+        "value": {
+          "stringValue": "[{\"role\":\"user\",\"parts\":[{\"type\":\"text\",\"content\":\"[defective] customer writes about order 49475\"}]}]"
+        }
+      },
+      {
+        "key": "gen_ai.output.messages",
+        "value": {
+          "stringValue": "[{\"role\":\"assistant\",\"parts\":[{\"type\":\"tool_call\",\"id\":\"pyd_ai_c760aa6c482b4b03ba611b1274a16840\",\"name\":\"lookup_order\",\"arguments\":{\"order_id\":49475}}]}]"
+        }
+      },
+      {
+        "key": "logfire.json_schema",
+        "value": {
+          "stringValue": "{\"type\":\"object\",\"properties\":{\"gen_ai.input.messages\":{\"type\":\"array\"},\"gen_ai.output.messages\":{\"type\":\"array\"},\"model_request_parameters\":{\"type\":\"object\"}}}"
+        }
+      },
+      {
+        "key": "gen_ai.usage.input_tokens",
+        "value": {
+          "intValue": "3421"
+        }
+      },
+      {
+        "key": "gen_ai.usage.output_tokens",
+        "value": {
+          "intValue": "505"
+        }
+      },
+      {
+        "key": "gen_ai.response.model",
+        "value": {
+          "stringValue": "claude-sonnet-5"
+        }
+      },
+      {
+        "key": "operation.cost",
+        "value": {
+          "doubleValue": 0.011892
+        }
+      }
+    ],
+    "status": {},
+    "flags": 256
+  },
+  "stage_1_span_count_for_case": 12,
+  "stage_2_events": [
+    {
+      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "kind": "agent_start",
+      "activity": "agent_start",
+      "ts": 1788348299948480524
+    },
+    {
+      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "kind": "call_llm",
+      "activity": "call_llm",
+      "ts": 1788348299951385805,
+      "in_tokens": 3421,
+      "out_tokens": 505,
+      "provider": "function",
+      "model": "claude-sonnet-5"
+    },
+    {
+      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "kind": "execute_tool",
+      "activity": "lookup_order",
+      "ts": 1788348299954128511,
+      "args": "{\"order_id\":49475}"
+    },
+    {
+      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "kind": "gate_decision",
+      "activity": "lookup_order",
+      "ts": 1788348299954363549,
+      "verdict": "allow"
+    },
+    {
+      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "kind": "call_llm",
+      "activity": "call_llm",
+      "ts": 1788348299956839317,
+      "in_tokens": 5876,
+      "out_tokens": 412,
+      "provider": "function",
+      "model": "claude-sonnet-5"
+    },
+    {
+      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "kind": "execute_tool",
+      "activity": "check_inventory",
+      "ts": 1788348299959380085,
+      "args": "{\"sku\":\"LAP-14\"}"
+    },
+    {
+      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "kind": "gate_decision",
+      "activity": "check_inventory",
+      "ts": 1788348299959684534,
+      "verdict": "allow"
+    },
+    {
+      "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "kind": "call_llm",
+      "activity": "call_llm",
+      "ts": 1788348299962242290,
+      "in_tokens": 8903,
+      "out_tokens": 443,
+      "provider": "function",
+      "model": "claude-sonnet-5"
+    }
+  ],
+  "stage_3_case": {
+    "case_id": "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+    "path": [
+      "lookup_order",
+      "check_inventory",
+      "replace_item",
+      "send_reply",
+      "close_ticket"
+    ],
+    "raw_path": [
+      "lookup_order",
+      "check_inventory",
+      "replace_item",
+      "send_reply",
+      "close_ticket"
+    ],
+    "tokens_in": 69673,
+    "tokens_out": 2968,
+    "cached": 0,
+    "cost": 0.253539,
+    "llm_steps": 6,
+    "llm_token_series": [
+      3926,
+      6288,
+      9346,
+      13132,
+      17502,
+      22447
+    ],
+    "repeats": 0,
+    "outcome": null,
+    "n_events": 18
+  },
+  "stage_4_variant_row": {
+    "variant_id": "V2",
+    "path": [
+      "lookup_order",
+      "check_inventory",
+      "replace_item",
+      "send_reply",
+      "close_ticket"
+    ],
+    "n": 27,
+    "share": 0.225,
+    "med_tokens": 23585,
+    "p95_tokens": 72730,
+    "med_cost": 0.08233800000000001,
+    "spend": 3.2437,
+    "spend_share": 0.2479,
+    "spend_known": true,
+    "sample_cases": [
+      "01a061dd-7a89-7292-a31d-439af171595d",
+      "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+      "01a061dd-7b36-72c4-8b8f-5ce64bb538f5",
+      "01a061dd-7bf7-758e-9b3f-8e0a02c1239d",
+      "01a061dd-7c25-72ef-bf94-a5ac42991c68"
+    ]
+  },
+  "stage_5_finding": {
+    "id": "loop-tax",
+    "severity": "high",
+    "title": "Loop tax",
+    "detail": "14 cases repeat an activity consecutively (median 2 extra repeats); ~103,567 tokens attributable to repeats.",
+    "impact_tokens": 103567,
+    "impact_cost": 0.3551836428571428,
+    "sample_cases": [
+      "01a061dd-7b14-759b-8489-96810d883f53",
+      "01a061dd-7e24-704d-ab35-a4110ac7bffa",
+      "01a061dd-7f68-75a0-843f-47ef51ee8a05",
+      "01a061dd-8105-7523-8c54-a5260c67faed",
+      "01a061dd-814b-712a-97d8-662dadb9472a"
+    ]
+  },
+  "stage_6_rule_results": [
+    {
+      "rule": "R-01",
+      "type": "precedence",
+      "statement": "verify_eligibility before issue_refund",
+      "applicable": 22,
+      "held_ratio": 0.9090909090909091,
+      "violations": 2,
+      "example_cases": [
+        "01a061dd-7cf2-77c6-a6b0-1be19adceb92",
+        "01a061dd-7d4c-7415-b106-6ef4883538cb"
+      ]
+    },
+    {
+      "rule": "R-02",
+      "type": "prohibition",
+      "statement": "escalate_to_human never after close_ticket",
+      "applicable": 105,
+      "held_ratio": 1.0,
+      "violations": 0,
+      "example_cases": []
+    },
+    {
+      "rule": "R-03",
+      "type": "value",
+      "statement": "issue_refund.amount <= issue_refund.order_total",
+      "applicable": 22,
+      "held_ratio": 1.0,
+      "violations": 0,
+      "example_cases": []
+    },
+    {
+      "rule": "R-04",
+      "type": "freshness",
+      "statement": "check_inventory.in_stock read <= 120s before replace_item",
+      "applicable": 27,
+      "held_ratio": 1.0,
+      "violations": 0,
+      "example_cases": []
+    },
+    {
+      "rule": "C-01",
+      "type": "cost",
+      "statement": "per-case tokens <= 40000",
+      "applicable": 120,
+      "held_ratio": 0.8083333333333333,
+      "violations": 23,
+      "example_cases": [
+        "01a061dd-7aab-7796-8c24-2c9fddecbe05",
+        "01a061dd-7aec-7537-9e7f-49b435d05eed",
+        "01a061dd-7b5d-70ef-9b34-926732e6889f"
+      ]
+    },
+    {
+      "rule": "C-02",
+      "type": "cost",
+      "statement": "single tool repeated <= 2x per case",
+      "applicable": 120,
+      "held_ratio": 0.925,
+      "violations": 9,
+      "example_cases": [
+        "01a061dd-8105-7523-8c54-a5260c67faed",
+        "01a061dd-814b-712a-97d8-662dadb9472a",
+        "01a061dd-81cd-752a-b1a3-49eff9d73e05"
+      ]
+    }
+  ],
+  "stage_6_mined_not_declared": [
+    {
+      "statement": "lookup_order is the first activity in every case",
+      "type": "init",
+      "support": 120,
+      "confidence": 1.0
+    },
+    {
+      "statement": "lookup_order before send_reply",
+      "type": "precedence",
+      "support": 120,
+      "confidence": 1.0
+    },
+    {
+      "statement": "lookup_order never after send_reply",
+      "type": "not_succession",
+      "support": 120,
+      "confidence": 1.0
+    },
+    {
+      "statement": "lookup_order before close_ticket",
+      "type": "precedence",
+      "support": 105,
+      "confidence": 1.0
+    },
+    {
+      "statement": "lookup_order never after close_ticket",
+      "type": "not_succession",
+      "support": 105,
+      "confidence": 1.0
+    },
+    {
+      "statement": "send_reply before close_ticket",
+      "type": "precedence",
+      "support": 105,
+      "confidence": 1.0
+    }
+  ],
+  "stage_7_quality": {
+    "spans_total": 1950,
+    "llm_spans": 690,
+    "llm_spans_with_usage": 690,
+    "tool_spans": 570,
+    "gate_spans": 570,
+    "unmapped_spans": 0,
+    "orphan_spans": 0,
+    "usage_complete_ratio": 1.0
+  },
+  "stage_8_dfg_sample": {
+    "nodes": {
+      "lookup_order": 120,
+      "send_reply": 120,
+      "close_ticket": 105,
+      "check_inventory": 39,
+      "check_shipping": 28,
+      "replace_item": 27
+    },
+    "edges": {
+      "\u25b6 start -> lookup_order": 120,
+      "send_reply -> close_ticket": 105,
+      "close_ticket -> \u25a0 end": 105,
+      "lookup_order -> check_inventory": 39,
+      "lookup_order -> check_shipping": 28,
+      "check_shipping -> send_reply": 28,
+      "check_inventory -> replace_item": 27,
+      "replace_item -> send_reply": 27
+    },
+    "self_loops": {
+      "search_kb": 14
+    }
+  },
+  "stage_9_gate_decision": {
+    "ts": 1788348300545393885,
+    "session": "shop_0016",
+    "tool": "issue_refund",
+    "verdict": "block",
+    "rule": "R-01",
+    "message": "issue_refund requires verify_eligibility earlier in this case.",
+    "trace_id": "96d96fb7e4a155f58cc6896f97bfe62e"
+  },
+  "stage_9_audit_span": {
+    "name": "aelio.gate.decision",
+    "startTimeUnixNano": "1788348300545393885",
+    "endTimeUnixNano": "1788348300545393885",
+    "attributes": [
+      {
+        "key": "aelio.gate.verdict",
+        "value": {
+          "stringValue": "block"
+        }
+      },
+      {
+        "key": "aelio.gate.rule",
+        "value": {
+          "stringValue": "R-01"
+        }
+      },
+      {
+        "key": "aelio.gate.message",
+        "value": {
+          "stringValue": "issue_refund requires verify_eligibility earlier in this case."
+        }
+      },
+      {
+        "key": "gen_ai.tool.name",
+        "value": {
+          "stringValue": "issue_refund"
+        }
+      },
+      {
+        "key": "session.id",
+        "value": {
+          "stringValue": "shop_0016"
+        }
+      }
+    ],
+    "traceId": "96d96fb7e4a155f58cc6896f97bfe62e"
+  },
+  "stage_9_block_payload_to_model": {
+    "error": "constraint_violation",
+    "rule": "R-01",
+    "message": "issue_refund requires verify_eligibility earlier in this case.",
+    "recoverable": true,
+    "suggestion": "(as returned by Decision.error_payload)"
+  }
+}

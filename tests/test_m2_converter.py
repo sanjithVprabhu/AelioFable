@@ -150,3 +150,25 @@ def test_pricing_model_fallback_for_wrapper_providers():
     wrapped = step_cost("function", "claude-sonnet-5", 1000, 100)
     assert direct == wrapped and direct is not None
     assert step_cost("function", "mystery-model-9", 1000, 100) is None
+
+
+@pytest.mark.parametrize("key", [
+    "gen_ai.usage.cache_read.input_tokens",       # current spec (dotted)
+    "gen_ai.usage.cached_input_tokens",           # earlier spelling
+    "gen_ai.usage.cache_read_input_tokens",       # AWS Strands (all underscore)
+    "llm.token_count.prompt_details.cache_read",  # OpenInference
+])
+def test_all_four_cached_token_spellings(key):
+    """Four spellings are live in the ecosystem; missing one silently zeroes
+    cache analysis for that framework."""
+    span = {"traceId": "a" * 32, "spanId": "b" * 16, "name": "chat m",
+            "startTimeUnixNano": "1", "endTimeUnixNano": "2",
+            "attributes": [
+                {"key": "gen_ai.operation.name", "value": {"stringValue": "chat"}},
+                {"key": "gen_ai.usage.input_tokens", "value": {"intValue": "100"}},
+                {"key": "gen_ai.usage.output_tokens", "value": {"intValue": "10"}},
+                {"key": key, "value": {"intValue": "64"}}]}
+    doc = {"resourceSpans": [{"scopeSpans": [{"spans": [span]}]}]}
+    events, _ = flatten([doc])
+    llm = [e for e in events if e.kind == "call_llm"]
+    assert llm and llm[0].cached_tokens == 64, f"{key} not read"

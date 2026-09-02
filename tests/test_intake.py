@@ -5,6 +5,7 @@ OTLP/HTTP protobuf into Aelio's intake, then the analysis pipeline reading the
 spool — no Aelio code on the sending side.
 """
 import json
+import os
 import threading
 import urllib.error
 import urllib.request
@@ -136,3 +137,35 @@ def test_real_otel_sdk_protobuf_end_to_end(server):
     assert c.path == ("lookup_order", "close_ticket")
     assert c.tokens == 2 * 1400
     assert res.quality.usage_complete_ratio == 1.0
+
+
+def test_protobuf_ids_normalised_to_hex(server):
+    """Protobuf bytes ids decode to base64; OTLP/JSON specifies hex. Without
+    normalisation, ids from the two encodings never correlate."""
+    pytest.importorskip("opentelemetry.sdk.trace")
+    from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(
+        OTLPSpanExporter(endpoint=f"http://127.0.0.1:{server.port}/v1/traces")))
+    tracer = provider.get_tracer("t")
+    with tracer.start_as_current_span("invoke_agent a") as sp:
+        sp.set_attribute("gen_ai.operation.name", "invoke_agent")
+        sp.set_attribute("session.id", "hexcheck")
+        expected = format(sp.get_span_context().trace_id, "032x")
+    provider.shutdown()
+
+    import glob
+    spans = []
+    for p in glob.glob(os.path.join(server.out_dir, "*.json")):
+        with open(p) as f:
+            doc = json.load(f)
+        for rs in doc["resourceSpans"]:
+            for ss in rs["scopeSpans"]:
+                spans.extend(ss["spans"])
+    assert spans
+    tid = spans[0]["traceId"]
+    assert tid == expected, "protobuf trace id must normalise to the SDK's hex id"
+    assert len(tid) == 32 and all(c in "0123456789abcdef" for c in tid)

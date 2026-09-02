@@ -87,13 +87,22 @@ class Gate:
     # ------------------------------------------------------------ post-call
 
     def check_call(self, session_id: str, tool: str, args: dict | None = None,
-                   ts_ns: int | None = None) -> Decision:
+                   ts_ns: int | None = None, trace_id: str | None = None) -> Decision:
+        """Decide on one tool call.
+
+        `trace_id` is the OTel trace the call is being made inside. Passing it
+        lets the decision's audit span join that trace, so the decision lands
+        on the same case as the tool calls it governed. Optional: the gate
+        never depends on a tracing library.
+        """
         s = self.session(session_id)
         args = args or {}
         ts = ts_ns if ts_ns is not None else _now_ns()
         with s.lock:
             d = self._decide(s, tool, args, ts)
-            s.decisions.append(self._decision_record(s, tool, d, ts))
+            rec = self._decision_record(s, tool, d, ts)
+            rec["trace_id"] = trace_id
+            s.decisions.append(rec)
             return d
 
     def _decide(self, s: SessionState, tool: str, args: dict, ts: int) -> Decision:
@@ -163,18 +172,42 @@ class Gate:
         return {"ts": ts, "session": s.session_id, "tool": tool,
                 "verdict": d.verdict, "rule": d.rule_id, "message": d.message}
 
+    @staticmethod
+    def _span(rec: dict) -> dict:
+        span = {
+            "name": "aelio.gate.decision",
+            "startTimeUnixNano": str(rec["ts"]), "endTimeUnixNano": str(rec["ts"]),
+            "attributes": [
+                {"key": "aelio.gate.verdict", "value": {"stringValue": rec["verdict"]}},
+                {"key": "aelio.gate.rule", "value": {"stringValue": rec["rule"] or ""}},
+                {"key": "aelio.gate.message", "value": {"stringValue": rec["message"] or ""}},
+                {"key": "gen_ai.tool.name", "value": {"stringValue": rec["tool"]}},
+                {"key": "session.id", "value": {"stringValue": rec["session"]}},
+            ],
+        }
+        if rec.get("trace_id"):
+            span["traceId"] = rec["trace_id"]
+        return span
+
     def decision_spans(self, session_id: str) -> list[dict]:
         """Every gate decision as an OTel-shaped span — enforcement writes its
         own audit record."""
         s = self.session(session_id)
         with s.lock:
-            return [{
-                "name": "aelio.gate.decision",
-                "startTimeUnixNano": str(rec["ts"]), "endTimeUnixNano": str(rec["ts"]),
-                "attributes": [
-                    {"key": "aelio.gate.verdict", "value": {"stringValue": rec["verdict"]}},
-                    {"key": "aelio.gate.rule", "value": {"stringValue": rec["rule"] or ""}},
-                    {"key": "gen_ai.tool.name", "value": {"stringValue": rec["tool"]}},
-                    {"key": "session.id", "value": {"stringValue": rec["session"]}},
-                ],
-            } for rec in s.decisions]
+            return [self._span(rec) for rec in s.decisions]
+
+    def all_decision_spans(self) -> list[dict]:
+        """Decision spans across every session held by this gate."""
+        with self._store_lock:
+            sessions = list(self._sessions)
+        return [span for sid in sessions for span in self.decision_spans(sid)]
+
+    def decisions_otlp(self) -> dict:
+        """The audit record as one OTLP document, ready to POST to aelio
+        intake so enforcement re-enters the analysis stream."""
+        return {"resourceSpans": [{
+            "resource": {"attributes": [
+                {"key": "service.name", "value": {"stringValue": "aelio-gate"}}]},
+            "scopeSpans": [{"scope": {"name": "aelio-gate"},
+                            "spans": self.all_decision_spans()}],
+        }]}

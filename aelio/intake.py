@@ -28,6 +28,30 @@ except ImportError:  # pragma: no cover
     _HAVE_PROTO = False
 
 MAX_BODY = 32 * 1024 * 1024  # 32 MiB request cap
+_ID_FIELDS = ("traceId", "spanId", "parentSpanId")
+
+
+def _hexify_ids(doc: dict) -> dict:
+    """Protobuf `bytes` ids decode to base64; OTLP/JSON specifies lowercase hex.
+
+    Normalising here means a trace carries the same id whether it arrived as
+    JSON or protobuf — without this, ids from the two encodings never match
+    and cross-source correlation silently fails.
+    """
+    import base64
+    import binascii
+    for rs in doc.get("resourceSpans", []):
+        for ss in rs.get("scopeSpans", []):
+            for span in ss.get("spans", []):
+                for f in _ID_FIELDS:
+                    v = span.get(f)
+                    if not isinstance(v, str) or not v:
+                        continue
+                    try:
+                        span[f] = base64.b64decode(v, validate=True).hex()
+                    except (binascii.Error, ValueError):
+                        pass  # already hex (or unrecognisable): leave it alone
+    return doc
 
 
 class IntakeServer:
@@ -90,7 +114,7 @@ class IntakeServer:
                                          "send application/json instead"})
                         msg = ExportTraceServiceRequest()
                         msg.ParseFromString(body)
-                        doc = MessageToDict(msg)  # camelCase keys, matches the reader
+                        doc = _hexify_ids(MessageToDict(msg))  # camelCase + hex ids
                     else:
                         intake.rejected += 1
                         return self._reply(415, {"error": f"unsupported content type {ctype!r}"})

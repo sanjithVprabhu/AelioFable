@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from .pricing import step_cost
 
 LOOP_MARK = " ⟲"  # appended to an activity when consecutive repeats collapse
+GATE_SPAN = "aelio.gate.decision"
 
 
 def attr_value(span: dict, *keys: str):
@@ -39,7 +40,9 @@ def attr_value(span: dict, *keys: str):
 @dataclass
 class Event:
     case_id: str
-    kind: str            # agent_start | call_llm | execute_tool | agent_finish | prompt
+    # agent_start | call_llm | execute_tool | agent_finish | prompt |
+    # transfer_to_agent | gate_decision
+    kind: str
     activity: str        # tool name for execute_tool, else kind
     ts: int
     in_tokens: int | None = None
@@ -49,6 +52,13 @@ class Event:
     model: str | None = None
     args: str | None = None
     outcome: str | None = None
+    verdict: str | None = None   # gate_decision: allow | warn | block
+    rule: str | None = None      # gate_decision: rule id
+    message: str | None = None   # gate_decision: human-readable reason
+    # provenance — which convention this was normalized from, and the raw ids
+    source: str | None = None
+    trace_id: str | None = None
+    span_id: str | None = None
 
 
 @dataclass
@@ -57,6 +67,7 @@ class Quality:
     llm_spans: int = 0
     llm_spans_with_usage: int = 0
     tool_spans: int = 0
+    gate_spans: int = 0
     unmapped_spans: int = 0
     orphan_spans: int = 0
 
@@ -73,10 +84,50 @@ def iter_spans(doc: dict):
             yield from ss.get("spans", [])
 
 
+# OpenInference (Arize Phoenix) uses its own namespace with no gen_ai.* keys at
+# all; its span kind is the operation router. Everything else it needs lives
+# under llm.* / tool.* — see _OI_* fallbacks below.
+_OI_KIND = {"LLM": "chat", "TOOL": "execute_tool", "AGENT": "invoke_agent",
+            "CHAIN": "chain", "RETRIEVER": "retriever", "EMBEDDING": "embedding",
+            "RERANKER": "reranker", "GUARDRAIL": "guardrail", "EVALUATOR": "evaluator"}
+
+
+def convention(span: dict) -> str:
+    """Which instrumentation convention produced this span.
+
+    `gen_ai.*` is not a discriminator — OpenLLMetry, LangSmith, Strands and
+    OTel-native instrumentations all emit it with different semantics. Route on
+    a marker attribute instead, most specific first.
+    """
+    if attr_value(span, "aelio.gate.verdict") or span.get("name") == GATE_SPAN:
+        return "aelio_gate"
+    if attr_value(span, "openinference.span.kind"):
+        return "openinference"
+    if attr_value(span, "langsmith.span.kind"):
+        return "langsmith"
+    if attr_value(span, "ai.operationId"):
+        return "vercel_ai_sdk"
+    if attr_value(span, "mcp.method.name"):
+        return "mcp"
+    if attr_value(span, "traceloop.span.kind", "traceloop.entity.name",
+                  "gen_ai.prompt.0.role"):
+        return "openllmetry"
+    if attr_value(span, "pydantic_ai.all_messages", "logfire.json_schema"):
+        return "pydantic_ai"
+    if any(str(a.get("key", "")).startswith("gen_ai.") for a in span.get("attributes", [])):
+        return "otel_genai"
+    return "unknown"
+
+
 def _operation(span: dict) -> str | None:
+    if span.get("name") == GATE_SPAN or attr_value(span, "aelio.gate.verdict"):
+        return "gate_decision"
     op = attr_value(span, "gen_ai.operation.name")
     if op:
         return str(op)
+    oi = attr_value(span, "openinference.span.kind")
+    if oi:
+        return _OI_KIND.get(str(oi).upper())
     name = span.get("name", "")
     for prefix in ("invoke_agent", "chat", "execute_tool", "text_completion"):
         if name.startswith(prefix):
@@ -90,19 +141,28 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
     spans = [s for d in docs for s in iter_spans(d)]
     q.spans_total = len(spans)
 
+    # Case identity: prefer an explicit session on the agent root, but accept
+    # `session.id` from any span — OpenInference stamps it on chains and tools
+    # rather than on an agent span, which may not exist at all.
     trace_session: dict[str, str] = {}
     trace_outcome: dict[str, str] = {}
     for s in spans:
-        if _operation(s) == "invoke_agent":
-            sid = attr_value(s, "session.id", "gen_ai.conversation.id") or s.get("traceId", "?")
-            trace_session[s.get("traceId", "?")] = str(sid)
+        tid = s.get("traceId", "?")
+        is_root = _operation(s) == "invoke_agent"
+        sid = attr_value(s, "session.id", "gen_ai.conversation.id")
+        if is_root:
+            trace_session[tid] = str(sid) if sid else tid
             oc = attr_value(s, "aelio.outcome")
             if oc:
-                trace_outcome[s.get("traceId", "?")] = str(oc)
+                trace_outcome[tid] = str(oc)
+        elif sid and tid not in trace_session:
+            trace_session[tid] = str(sid)
 
     events: list[Event] = []
     for s in spans:
         tid = s.get("traceId", "?")
+        prov = {"source": convention(s), "trace_id": tid or None,
+                "span_id": s.get("spanId") or None}
         case = trace_session.get(tid)
         if case is None:
             q.orphan_spans += 1
@@ -111,28 +171,57 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
         start = int(s.get("startTimeUnixNano", 0))
         end = int(s.get("endTimeUnixNano", start))
         if op == "invoke_agent":
-            events.append(Event(case, "agent_start", "agent_start", start))
+            events.append(Event(case, "agent_start", "agent_start", start, **prov))
             events.append(Event(case, "agent_finish", "agent_finish", end,
-                                outcome=trace_outcome.get(tid)))
+                                outcome=trace_outcome.get(tid), **prov))
         elif op == "chat":
-            tin = attr_value(s, "gen_ai.usage.input_tokens", "gen_ai.usage.prompt_tokens")
-            tout = attr_value(s, "gen_ai.usage.output_tokens", "gen_ai.usage.completion_tokens")
-            cached = attr_value(s, "gen_ai.usage.cached_input_tokens",
-                                "gen_ai.usage.cache_read_input_tokens")
-            provider = attr_value(s, "gen_ai.provider.name", "gen_ai.system")
-            model = attr_value(s, "gen_ai.response.model", "gen_ai.request.model")
+            # Three generations of naming, plus OpenInference's llm.* namespace.
+            tin = attr_value(s, "gen_ai.usage.input_tokens", "gen_ai.usage.prompt_tokens",
+                             "llm.token_count.prompt")
+            tout = attr_value(s, "gen_ai.usage.output_tokens",
+                              "gen_ai.usage.completion_tokens", "llm.token_count.completion")
+            # Cached tokens have four spellings in the wild: the current spec
+            # (dotted), the pre-#440 name, Strands' all-underscore variant, and
+            # OpenInference's. Missing any of them silently zeroes cache
+            # analysis for that framework.
+            cached = attr_value(s, "gen_ai.usage.cache_read.input_tokens",
+                                "gen_ai.usage.cached_input_tokens",
+                                "gen_ai.usage.cache_read_input_tokens",
+                                "llm.token_count.prompt_details.cache_read")
+            provider = attr_value(s, "gen_ai.provider.name", "gen_ai.system",
+                                  "llm.provider", "llm.system")
+            model = attr_value(s, "gen_ai.response.model", "gen_ai.request.model",
+                               "llm.model_name")
             q.llm_spans += 1
             if tin is not None and tout is not None:
                 q.llm_spans_with_usage += 1
             events.append(Event(case, "call_llm", "call_llm", start,
                                 in_tokens=tin, out_tokens=tout, cached_tokens=cached,
                                 provider=str(provider) if provider else None,
-                                model=str(model) if model else None))
+                                model=str(model) if model else None, **prov))
         elif op == "execute_tool":
-            tool = attr_value(s, "gen_ai.tool.name") or s.get("name", "tool").split(" ")[-1]
+            # OpenInference: tool.name / input.value; OTel GenAI: gen_ai.tool.*
+            tool = (attr_value(s, "gen_ai.tool.name", "tool.name")
+                    or s.get("name", "tool").split(" ")[-1])
             q.tool_spans += 1
             events.append(Event(case, "execute_tool", str(tool), start,
-                                args=attr_value(s, "gen_ai.tool.call.arguments")))
+                                args=attr_value(s, "gen_ai.tool.call.arguments",
+                                                "tool.parameters", "input.value"), **prov))
+        elif op == "gate_decision":
+            # Enforcement writing its own audit record back into the trace.
+            # Prefer the trace the decision was made inside (so it lands on the
+            # case it governed); fall back to the session id it was given.
+            q.gate_spans += 1
+            sid = attr_value(s, "session.id")
+            if tid not in trace_session and sid:
+                case = str(sid)
+                q.orphan_spans -= 1        # named by session, not an orphan
+            events.append(Event(case, "gate_decision",
+                                str(attr_value(s, "gen_ai.tool.name") or "?"), start,
+                                verdict=str(attr_value(s, "aelio.gate.verdict") or ""),
+                                rule=(str(attr_value(s, "aelio.gate.rule") or "") or None),
+                                message=(str(attr_value(s, "aelio.gate.message") or "") or None),
+                                **prov))
         else:
             q.unmapped_spans += 1
     events.sort(key=lambda e: (e.case_id, e.ts, 0 if e.kind == "agent_start" else 1))

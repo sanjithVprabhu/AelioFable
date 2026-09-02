@@ -1,0 +1,1149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Aelio — Engine & Data Lifecycle</title>
+  <style>
+    :root {
+      --ink: #16231f;
+      --muted: #66716b;
+      --quiet: #8a948e;
+      --paper: #f4f1e9;
+      --paper-2: #faf8f2;
+      --card: #fffdf7;
+      --line: #dcd8cd;
+      --line-strong: #c4c0b5;
+      --forest: #143d34;
+      --green: #1f725b;
+      --mint: #b8e0cc;
+      --mint-pale: #e7f1eb;
+      --orange: #e5753d;
+      --orange-pale: #f8e8de;
+      --blue: #436f8e;
+      --blue-pale: #e4edf2;
+      --purple: #745d82;
+      --purple-pale: #eee8f1;
+      --shadow: 0 18px 50px rgba(25, 35, 31, .08);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 14% 8%, rgba(184, 224, 204, .28), transparent 24rem),
+        radial-gradient(circle at 94% 27%, rgba(229, 117, 61, .12), transparent 27rem),
+        var(--paper);
+      font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 15px;
+      line-height: 1.55;
+    }
+
+    button, input { font: inherit; }
+
+    button { color: inherit; }
+
+    a { color: inherit; }
+
+    .mono {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    .shell {
+      width: min(1180px, calc(100% - 40px));
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 68px;
+      border-bottom: 1px solid rgba(22, 35, 31, .13);
+    }
+
+    .brand {
+      display: flex;
+      gap: 11px;
+      align-items: center;
+      font-weight: 760;
+      letter-spacing: -.02em;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      background: var(--forest);
+      color: #fff;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);
+    }
+
+    .brand-mark svg { width: 17px; height: 17px; }
+
+    .top-meta {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      background: #52a47d;
+      border-radius: 50%;
+      box-shadow: 0 0 0 4px rgba(82, 164, 125, .14);
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap: 64px;
+      align-items: end;
+      padding: 84px 0 66px;
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 760;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 26px;
+      height: 1px;
+      background: currentColor;
+    }
+
+    h1 {
+      max-width: 780px;
+      margin: 19px 0 22px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(46px, 6.1vw, 78px);
+      font-weight: 500;
+      line-height: .98;
+      letter-spacing: -.052em;
+    }
+
+    h1 em {
+      color: var(--green);
+      font-style: italic;
+      font-weight: 400;
+    }
+
+    .hero-copy {
+      max-width: 680px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1.6;
+    }
+
+    .hero-aside {
+      position: relative;
+      padding: 23px 24px 22px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: rgba(255, 253, 247, .75);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .hero-aside::after {
+      content: "";
+      position: absolute;
+      right: -40px;
+      bottom: -70px;
+      width: 180px;
+      height: 180px;
+      border: 34px solid var(--mint-pale);
+      border-radius: 50%;
+    }
+
+    .aside-label {
+      position: relative;
+      z-index: 1;
+      color: var(--quiet);
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .loop {
+      position: relative;
+      z-index: 1;
+      margin-top: 11px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 24px;
+      line-height: 1.3;
+    }
+
+    .loop span { color: var(--orange); }
+
+    .proof-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-top: 1px solid var(--line-strong);
+      border-bottom: 1px solid var(--line-strong);
+      background: rgba(250,248,242,.45);
+    }
+
+    .proof {
+      padding: 22px 26px;
+      border-right: 1px solid var(--line);
+    }
+
+    .proof:first-child { padding-left: 0; }
+    .proof:last-child { border-right: 0; }
+
+    .proof strong {
+      display: block;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 29px;
+      font-weight: 500;
+      line-height: 1.1;
+    }
+
+    .proof span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    section { padding: 90px 0 0; }
+
+    .section-head {
+      display: grid;
+      grid-template-columns: .85fr 1.15fr;
+      gap: 42px;
+      align-items: end;
+      margin-bottom: 34px;
+    }
+
+    h2 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(34px, 4.4vw, 52px);
+      font-weight: 500;
+      line-height: 1.05;
+      letter-spacing: -.035em;
+    }
+
+    .section-intro {
+      max-width: 640px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .lifecycle {
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      min-height: 602px;
+      border: 1px solid var(--line-strong);
+      border-radius: 24px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .stage-list {
+      padding: 17px;
+      border-right: 1px solid var(--line);
+      background: #f7f4ed;
+    }
+
+    .stage {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 36px 1fr auto;
+      gap: 12px;
+      align-items: center;
+      margin: 2px 0;
+      padding: 12px;
+      border: 0;
+      border-radius: 13px;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      transition: background .2s ease, transform .2s ease;
+    }
+
+    .stage:hover { background: rgba(255,255,255,.8); transform: translateX(2px); }
+    .stage.active { background: var(--forest); color: white; }
+
+    .stage-num {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      color: var(--quiet);
+      font: 700 10px/1 "SFMono-Regular", Consolas, monospace;
+    }
+
+    .stage.active .stage-num {
+      border-color: rgba(255,255,255,.28);
+      color: var(--mint);
+      background: rgba(255,255,255,.06);
+    }
+
+    .stage-name { font-size: 14px; font-weight: 680; }
+    .stage-sub { display: block; color: var(--quiet); font-size: 11px; font-weight: 450; }
+    .stage.active .stage-sub { color: rgba(255,255,255,.6); }
+    .stage-arrow { opacity: .45; }
+
+    .stage-view {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: clamp(30px, 5vw, 58px);
+      overflow: hidden;
+    }
+
+    .stage-view::before {
+      content: attr(data-index);
+      position: absolute;
+      right: 30px;
+      top: -49px;
+      color: rgba(20,61,52,.045);
+      font-family: Georgia, serif;
+      font-size: 210px;
+      line-height: 1;
+    }
+
+    .stage-kicker {
+      position: relative;
+      z-index: 1;
+      color: var(--orange);
+      font: 750 11px/1.2 "SFMono-Regular", Consolas, monospace;
+      letter-spacing: .11em;
+      text-transform: uppercase;
+    }
+
+    .stage-view h3 {
+      position: relative;
+      z-index: 1;
+      max-width: 690px;
+      margin: 14px 0 14px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(31px, 4vw, 48px);
+      font-weight: 500;
+      line-height: 1.06;
+      letter-spacing: -.032em;
+    }
+
+    .stage-view > p {
+      position: relative;
+      z-index: 1;
+      max-width: 680px;
+      margin: 0;
+      color: var(--muted);
+      font-size: 16px;
+    }
+
+    .detail-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: auto;
+      padding-top: 34px;
+    }
+
+    .detail-card {
+      min-height: 134px;
+      padding: 17px 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #faf8f3;
+    }
+
+    .detail-card b {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--quiet);
+      font-size: 10px;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .detail-card code {
+      color: var(--green);
+      font-size: 12px;
+    }
+
+    .detail-card p { margin: 0; font-size: 13px; }
+
+    .detail-card ul {
+      margin: 0;
+      padding-left: 17px;
+      font-size: 13px;
+    }
+
+    .detail-card li + li { margin-top: 4px; }
+
+    .architecture {
+      position: relative;
+      padding: 32px;
+      border: 1px solid var(--line-strong);
+      border-radius: 24px;
+      background: var(--forest);
+      color: white;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .architecture::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: .15;
+      background-image: radial-gradient(rgba(255,255,255,.35) .7px, transparent .7px);
+      background-size: 15px 15px;
+    }
+
+    .arch-label {
+      position: relative;
+      z-index: 1;
+      margin-bottom: 22px;
+      color: var(--mint);
+      font: 700 10px/1.2 "SFMono-Regular", Consolas, monospace;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .arch-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 1fr 36px 1fr 36px 1fr 36px 1fr;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .arch-node {
+      min-height: 195px;
+      padding: 18px;
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 16px;
+      background: rgba(255,255,255,.065);
+      backdrop-filter: blur(4px);
+    }
+
+    .arch-node small {
+      color: var(--mint);
+      font: 650 10px/1.2 "SFMono-Regular", Consolas, monospace;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .arch-node h3 { margin: 10px 0 8px; font-size: 17px; }
+    .arch-node p { margin: 0; color: rgba(255,255,255,.68); font-size: 12px; }
+    .arch-node .file {
+      display: inline-flex;
+      margin-top: 18px;
+      padding: 4px 7px;
+      border-radius: 5px;
+      background: rgba(0,0,0,.18);
+      color: rgba(255,255,255,.76);
+      font-size: 10px;
+    }
+
+    .arch-arrow { display: grid; place-items: center; color: var(--mint); font-size: 23px; }
+
+    .persistence-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .store {
+      position: relative;
+      min-height: 220px;
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--card);
+      overflow: hidden;
+    }
+
+    .store-icon {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 22px;
+      border-radius: 12px;
+      background: var(--mint-pale);
+      color: var(--green);
+      font-size: 18px;
+    }
+
+    .store.ephemeral .store-icon { background: var(--orange-pale); color: var(--orange); }
+    .store.future .store-icon { background: var(--blue-pale); color: var(--blue); }
+    .store.none .store-icon { background: var(--purple-pale); color: var(--purple); }
+
+    .store h3 { margin: 0 0 7px; font-size: 18px; }
+    .store p { margin: 0; color: var(--muted); font-size: 13px; }
+
+    .store-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 18px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      background: #faf8f2;
+      color: #52605a;
+      font: 600 10px/1.2 "SFMono-Regular", Consolas, monospace;
+    }
+
+    .tag::before {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      opacity: .55;
+    }
+
+    .callout {
+      display: grid;
+      grid-template-columns: 42px 1fr;
+      gap: 15px;
+      margin-top: 17px;
+      padding: 17px 19px;
+      border: 1px solid #e8cbb9;
+      border-radius: 14px;
+      background: var(--orange-pale);
+    }
+
+    .callout-icon {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(229,117,61,.26);
+      border-radius: 50%;
+      color: #a84a20;
+      font-weight: 800;
+    }
+
+    .callout b { display: block; margin-bottom: 3px; }
+    .callout p { margin: 0; color: #76513e; font-size: 13px; }
+
+    .cap-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      gap: 3px;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #eae6dc;
+    }
+
+    .filter {
+      padding: 8px 12px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 680;
+      cursor: pointer;
+    }
+
+    .filter.active { background: var(--card); color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.06); }
+
+    .cap-count { color: var(--muted); font-size: 12px; }
+
+    .cap-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .capability {
+      display: flex;
+      flex-direction: column;
+      min-height: 190px;
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--card);
+      transition: transform .18s ease, opacity .18s ease;
+    }
+
+    .capability:hover { transform: translateY(-3px); }
+    .capability.hidden { display: none; }
+
+    .cap-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 7px;
+      border-radius: 999px;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .pill.shipped { background: var(--mint-pale); color: #2a654f; }
+    .pill.partial { background: var(--orange-pale); color: #9b4d27; }
+    .pill.planned { background: var(--blue-pale); color: #3f6780; }
+
+    .pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+
+    .capability .num { color: var(--quiet); font: 600 10px/1 "SFMono-Regular", Consolas, monospace; }
+    .capability h3 { margin: 24px 0 7px; font-size: 16px; }
+    .capability p { margin: 0; color: var(--muted); font-size: 12px; }
+    .capability code { margin-top: auto; padding-top: 16px; color: var(--green); font-size: 10px; }
+
+    .retrieval-wrap {
+      overflow: hidden;
+      border: 1px solid var(--line-strong);
+      border-radius: 20px;
+      background: var(--card);
+    }
+
+    .retrieval-row {
+      display: grid;
+      grid-template-columns: .8fr 1.25fr 1.25fr .7fr;
+      gap: 18px;
+      align-items: center;
+      padding: 17px 20px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .retrieval-row:last-child { border-bottom: 0; }
+    .retrieval-row.head { background: #ebe7dd; color: var(--quiet); font-size: 9px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    .retrieval-row strong { font-size: 13px; }
+    .retrieval-row span { color: var(--muted); font-size: 12px; }
+    .retrieval-row code { color: var(--green); font-size: 11px; }
+
+    .privacy {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 17px;
+    }
+
+    .privacy-card {
+      padding: 27px;
+      border: 1px solid var(--line);
+      border-radius: 19px;
+      background: var(--card);
+    }
+
+    .privacy-card.dark { background: var(--forest); color: white; border-color: var(--forest); }
+    .privacy-card h3 { margin: 0 0 15px; font-size: 20px; }
+    .privacy-card ul { margin: 0; padding: 0; list-style: none; }
+    .privacy-card li { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+    .privacy-card.dark li { border-color: rgba(255,255,255,.12); color: rgba(255,255,255,.77); }
+    .privacy-card li:last-child { border-bottom: 0; }
+    .check { color: var(--green); font-weight: 900; }
+    .dark .check { color: var(--mint); }
+
+    .code-panel {
+      margin-top: 17px;
+      border: 1px solid #223b35;
+      border-radius: 15px;
+      background: #112822;
+      color: #e9f3ee;
+      overflow: hidden;
+    }
+
+    .code-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(255,255,255,.1);
+      color: #9ab7ab;
+      font: 650 9px/1.2 "SFMono-Regular", Consolas, monospace;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .copy {
+      border: 0;
+      background: transparent;
+      color: var(--mint);
+      cursor: pointer;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+    }
+
+    pre {
+      margin: 0;
+      padding: 18px;
+      overflow-x: auto;
+      color: #d9e8e1;
+      font: 11px/1.7 "SFMono-Regular", Consolas, monospace;
+    }
+
+    .k { color: #83c6a8; }
+    .s { color: #f0b28d; }
+    .n { color: #95bdd7; }
+
+    .limits {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 17px;
+    }
+
+    .limit-card {
+      padding: 25px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--card);
+    }
+
+    .limit-card h3 { margin: 0 0 10px; font-size: 17px; }
+    .limit-card p { margin: 0; color: var(--muted); font-size: 13px; }
+
+    .footer {
+      display: grid;
+      grid-template-columns: 1.25fr .75fr;
+      gap: 40px;
+      margin-top: 96px;
+      padding: 43px 0 55px;
+      border-top: 1px solid var(--line-strong);
+    }
+
+    .footer h2 { font-size: 32px; }
+    .footer p { max-width: 680px; margin: 10px 0 0; color: var(--muted); }
+    .source-list { margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 11px; }
+    .source-list li { padding: 4px 0; }
+
+    .reveal { opacity: 1; transform: none; }
+
+    @media (max-width: 900px) {
+      .hero, .section-head, .footer { grid-template-columns: 1fr; }
+      .hero { gap: 34px; padding-top: 60px; }
+      .proof-row { grid-template-columns: 1fr 1fr; }
+      .proof:nth-child(2) { border-right: 0; }
+      .proof:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+      .proof:first-child { padding-left: 26px; }
+      .lifecycle { grid-template-columns: 1fr; }
+      .stage-list { display: flex; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+      .stage { min-width: 184px; }
+      .arch-grid { grid-template-columns: 1fr; }
+      .arch-arrow { transform: rotate(90deg); min-height: 26px; }
+      .cap-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 620px) {
+      .shell { width: min(100% - 24px, 1180px); }
+      .top-meta .date { display: none; }
+      .proof-row, .persistence-grid, .cap-grid, .privacy, .limits, .detail-grid { grid-template-columns: 1fr; }
+      .proof { border-right: 0; border-bottom: 1px solid var(--line); padding-left: 16px !important; }
+      .proof:last-child { border-bottom: 0; }
+      section { padding-top: 70px; }
+      .stage-view { min-height: 630px; }
+      .cap-toolbar { align-items: flex-start; flex-direction: column; }
+      .segmented { max-width: 100%; overflow-x: auto; }
+      .filter { white-space: nowrap; }
+      .retrieval-row { grid-template-columns: 1fr; gap: 5px; }
+      .retrieval-row.head { display: none; }
+      .retrieval-row + .retrieval-row { padding-top: 20px; }
+    }
+
+    @media print {
+      body { background: white; }
+      .shell { width: 100%; }
+      .stage-list, .cap-toolbar, .copy { display: none; }
+      .lifecycle { grid-template-columns: 1fr; min-height: auto; }
+      .reveal { opacity: 1; transform: none; }
+      section { break-inside: avoid; padding-top: 42px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="shell topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M4 16.8 10.7 4h2.8L20 16.8M7 12h10M3 20h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span>Aelio <span style="color:var(--quiet);font-weight:500">/ engine map</span></span>
+    </div>
+    <div class="top-meta"><span class="status-dot"></span><span>v0.1.0 · verified</span><span class="date">02 Sep 2026</span></div>
+  </header>
+
+  <main class="shell">
+    <div class="hero">
+      <div>
+        <div class="eyebrow">Engine &amp; data lifecycle</div>
+        <h1>From traces to guardrails—<em>and back again.</em></h1>
+        <p class="hero-copy">A field guide to what Aelio can do today, how each byte moves through the engine, what persists, what stays in memory, and how an enforcement decision becomes new evidence.</p>
+      </div>
+      <aside class="hero-aside">
+        <div class="aside-label">The operating loop</div>
+        <div class="loop">observe <span>→</span> group <span>→</span><br>decide <span>→</span> enforce <span>↺</span></div>
+      </aside>
+    </div>
+
+    <div class="proof-row reveal" aria-label="Current engine proof points">
+      <div class="proof"><strong>62 / 62</strong><span>local tests passing</span></div>
+      <div class="proof"><strong>3</strong><span>supported intake routes</span></div>
+      <div class="proof"><strong>6</strong><span>ranked finding detectors</span></div>
+      <div class="proof"><strong>&lt; 5 ms</strong><span>gate p99 test ceiling</span></div>
+    </div>
+
+    <section id="lifecycle">
+      <div class="section-head reveal">
+        <div><div class="eyebrow">01 · Follow the data</div><h2>One trace,<br>eight moments.</h2></div>
+        <p class="section-intro">Select a stage to see the exact input, transformation, state boundary, and output. This is the implemented path in the current Python engine.</p>
+      </div>
+
+      <div class="lifecycle reveal">
+        <nav class="stage-list" aria-label="Data lifecycle stages">
+          <button class="stage active" data-stage="0"><span class="stage-num">01</span><span><span class="stage-name">Capture</span><span class="stage-sub">Three doors in</span></span><span class="stage-arrow">›</span></button>
+          <button class="stage" data-stage="1"><span class="stage-num">02</span><span><span class="stage-name">Land</span><span class="stage-sub">Atomic raw batches</span></span><span class="stage-arrow">›</span></button>
+          <button class="stage" data-stage="2"><span class="stage-num">03</span><span><span class="stage-name">Normalize</span><span class="stage-sub">Spans become events</span></span><span class="stage-arrow">›</span></button>
+          <button class="stage" data-stage="3"><span class="stage-num">04</span><span><span class="stage-name">Structure</span><span class="stage-sub">Events become cases</span></span><span class="stage-arrow">›</span></button>
+          <button class="stage" data-stage="4"><span class="stage-num">05</span><span><span class="stage-name">Understand</span><span class="stage-sub">Costs, variants, findings</span></span><span class="stage-arrow">›</span></button>
+          <button class="stage" data-stage="5"><span class="stage-num">06</span><span><span class="stage-name">Govern</span><span class="stage-sub">Rules meet reality</span></span><span class="stage-arrow">›</span></button>
+          <button class="stage" data-stage="6"><span class="stage-num">07</span><span><span class="stage-name">Enforce</span><span class="stage-sub">Intercept at dispatch</span></span><span class="stage-arrow">›</span></button>
+          <button class="stage" data-stage="7"><span class="stage-num">08</span><span><span class="stage-name">Return evidence</span><span class="stage-sub">Close the loop</span></span><span class="stage-arrow">›</span></button>
+        </nav>
+        <article class="stage-view" id="stageView" data-index="01" aria-live="polite">
+          <div class="stage-kicker" id="stageKicker">Capture · ingress</div>
+          <h3 id="stageTitle">Receive evidence without changing the agent.</h3>
+          <p id="stageCopy">Aelio accepts the telemetry an agent already emits: a folder of OTLP JSON, live OTLP/HTTP batches, or an ABM-flavoured CSV event log.</p>
+          <div class="detail-grid">
+            <div class="detail-card"><b id="detailALabel">Accepts</b><div id="detailA"></div></div>
+            <div class="detail-card"><b id="detailBLabel">Boundary</b><div id="detailB"></div></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="section-head reveal">
+        <div><div class="eyebrow">02 · Runtime shape</div><h2>The engine,<br>end to end.</h2></div>
+        <p class="section-intro">Aelio has two connected paths: an offline analysis pipeline and an online enforcement gate. They share the same YAML rule vocabulary; telemetry closes the loop between them.</p>
+      </div>
+
+      <div class="architecture reveal">
+        <div class="arch-label">Analysis plane · persisted inputs → in-memory intelligence → portable outputs</div>
+        <div class="arch-grid">
+          <div class="arch-node"><small>Observe</small><h3>OTLP + ABM</h3><p>Files, live JSON or protobuf batches, and external event-log CSV enter through format adapters.</p><span class="file mono">intake.py · loaders.py</span></div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node"><small>Normalize</small><h3>Event → Case</h3><p>Nested spans flatten into an ordered event log, then sessions become raw and loop-collapsed paths.</p><span class="file mono">events.py · convert.py</span></div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node"><small>Decide</small><h3>Explain reality</h3><p>Variants, attributed cost, six findings, mined rules, and declared-vs-observed divergence.</p><span class="file mono">variants · findings · mining</span></div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node"><small>Publish</small><h3>HTML + XES</h3><p>Human-readable reports, terminal summaries, and interoperable process-mining logs leave the engine.</p><span class="file mono">report.py · xes.py · cli.py</span></div>
+        </div>
+        <div class="arch-label" style="margin:28px 0 14px">Enforcement plane · versioned intent → dispatch decision → audit span</div>
+        <div class="arch-grid">
+          <div class="arch-node"><small>Intent</small><h3>Constraint YAML</h3><p>Precedence, prohibition, value, freshness, and cost rules remain inspectable and Git-versionable.</p><span class="file mono">constraints.py</span></div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node"><small>Before call</small><h3>Filter tools</h3><p>Unavailable actions are removed from <span class="mono">tools/list</span>; the model never sees a forbidden option.</p><span class="file mono">Gate.filter_tools()</span></div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node"><small>After request</small><h3>Check &amp; recover</h3><p>Arguments, freshness, order, tokens, and repeats are checked before a call reaches the backend.</p><span class="file mono">Gate.check_call()</span></div>
+          <div class="arch-arrow">↺</div>
+          <div class="arch-node"><small>Audit</small><h3>Decision spans</h3><p>Allow and block records can become OTLP-shaped spans and re-enter the analysis stream.</p><span class="file mono">decision_spans()</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="storage">
+      <div class="section-head reveal">
+        <div><div class="eyebrow">03 · Persistence model</div><h2>What lives<br>where.</h2></div>
+        <p class="section-intro">The current release intentionally does not contain a database. The filesystem is the durable boundary; analysis objects and gate sessions are process memory.</p>
+      </div>
+
+      <div class="persistence-grid reveal">
+        <article class="store">
+          <div class="store-icon">▱</div>
+          <h3>Durable now · filesystem</h3>
+          <p>Raw live batches land as one JSON document per accepted request. Constraints and exports are ordinary files owned by the operator.</p>
+          <div class="store-tags"><span class="tag">OTLP JSON spool</span><span class="tag">constraints.yaml</span><span class="tag">report.html</span><span class="tag">events.xes</span></div>
+        </article>
+        <article class="store ephemeral">
+          <div class="store-icon">⌁</div>
+          <h3>Ephemeral now · process memory</h3>
+          <p>Normalized events, abstracted cases, variant rows, findings, divergence, and each gate session's sequence/fact ledger live only for the process lifetime.</p>
+          <div class="store-tags"><span class="tag">Event[]</span><span class="tag">Case[]</span><span class="tag">analytics</span><span class="tag">SessionState</span></div>
+        </article>
+        <article class="store future">
+          <div class="store-icon">◫</div>
+          <h3>Designed next · query stores</h3>
+          <p>The product specification names DuckDB for local analysis and ClickHouse for hosted trace volume. Neither is wired into version 0.1.0.</p>
+          <div class="store-tags"><span class="tag">DuckDB · planned</span><span class="tag">ClickHouse · planned</span><span class="tag">Parquet · planned</span></div>
+        </article>
+        <article class="store none">
+          <div class="store-icon">∅</div>
+          <h3>Not normalized · conversation text</h3>
+          <p>Prompt bodies and message text are outside the Event model. The raw spool is verbatim OTLP, however, so upstream attributes still land unless the exporter removes them.</p>
+          <div class="store-tags"><span class="tag">excluded from Events</span><span class="tag">raw-spool caveat</span><span class="tag">no hidden rule DB</span></div>
+        </article>
+      </div>
+      <div class="callout reveal">
+        <div class="callout-icon">!</div>
+        <div><b>Honest boundary</b><p>A process restart loses gate session state unless the embedding application restores it. Aelio 0.1.0 also analyzes a folder as a batch; it does not maintain a continuously queryable event warehouse.</p></div>
+      </div>
+    </section>
+
+    <section id="capabilities">
+      <div class="section-head reveal">
+        <div><div class="eyebrow">04 · Capability ledger</div><h2>Shipped,<br>partial, planned.</h2></div>
+        <p class="section-intro">Filter the ledger to separate executable code from integration shells and product-direction decisions.</p>
+      </div>
+
+      <div class="cap-toolbar reveal">
+        <div class="segmented" role="group" aria-label="Filter capabilities">
+          <button class="filter active" data-filter="all">All</button>
+          <button class="filter" data-filter="shipped">Shipped</button>
+          <button class="filter" data-filter="partial">Partial</button>
+          <button class="filter" data-filter="planned">Planned</button>
+        </div>
+        <div class="cap-count" id="capCount">12 capabilities</div>
+      </div>
+
+      <div class="cap-grid reveal" id="capGrid">
+        <article class="capability" data-status="shipped"><div class="cap-top"><span class="pill shipped">Shipped</span><span class="num">01</span></div><h3>Live OTLP intake</h3><p>Threaded HTTP, JSON + protobuf, optional bearer auth, 32 MiB cap, health endpoint, hostile-input responses.</p><code>POST /v1/traces</code></article>
+        <article class="capability" data-status="shipped"><div class="cap-top"><span class="pill shipped">Shipped</span><span class="num">02</span></div><h3>Folder &amp; ABM loading</h3><p>Reads sorted OTLP JSON files, skips bad documents without crashing, and adapts ABM/XES-flavoured CSV.</p><code>aelio analyze PATH [--abm-csv]</code></article>
+        <article class="capability" data-status="shipped"><div class="cap-top"><span class="pill shipped">Shipped</span><span class="num">03</span></div><h3>Semconv normalization</h3><p>Both OTLP JSON shapes and old/new GenAI attribute generations resolve into one event model.</p><code>flatten() → Event[] + Quality</code></article>
+        <article class="capability" data-status="shipped"><div class="cap-top"><span class="pill shipped">Shipped</span><span class="num">04</span></div><h3>Behavioural variants</h3><p>One case per session, exact raw path for rules, loop-collapsed path for stable grouping.</p><code>abstract() → Case[]</code></article>
+        <article class="capability" data-status="shipped"><div class="cap-top"><span class="pill shipped">Shipped</span><span class="num">05</span></div><h3>Cost analytics</h3><p>Median and p95 tokens, per-case and total spend, model-name fallback, unknown-propagating prices.</p><code>variant_table(sort="spend")</code></article>
+        <article class="capability" data-status="shipped"><div class="cap-top"><span class="pill shipped">Shipped</span><span class="num">06</span></div><h3>Six findings</h3><p>Expensive tails, loop tax, context growth, cache destruction, model mismatch, and wasted spend.</p><code>find_all(cases, variants)</code></article>
+        <article class="capability" data-status="shipped"><div class="cap-top"><span class="pill shipped">Shipped</span><span class="num">07</span></div><h3>Rules &amp; divergence</h3><p>Validate YAML, evaluate declared rules, mine strict suggestions, and expose violating case IDs.</p><code>diverge(declared, cases)</code></article>
+        <article class="capability" data-status="shipped"><div class="cap-top"><span class="pill shipped">Shipped</span><span class="num">08</span></div><h3>Portable outputs</h3><p>Terminal summary, self-contained HTML report, and standards-based XES event log.</p><code>--report · --xes</code></article>
+        <article class="capability" data-status="shipped"><div class="cap-top"><span class="pill shipped">Shipped</span><span class="num">09</span></div><h3>Gate rule engine</h3><p>Thread-safe isolated sessions, tool filtering, pre-dispatch checks, recoverable errors, audit records.</p><code>aelio_gate.Gate</code></article>
+        <article class="capability" data-status="partial"><div class="cap-top"><span class="pill partial">Partial</span><span class="num">10</span></div><h3>MCP proxy delivery</h3><p>The JSON-RPC proxy core handles tools/list and tools/call; stdio/HTTP transport wiring remains an embedding step.</p><code>GateProxy.handle()</code></article>
+        <article class="capability" data-status="partial"><div class="cap-top"><span class="pill partial">Partial</span><span class="num">11</span></div><h3>Framework coverage</h3><p>Pydantic AI is verified live. LangGraph and OpenAI Agents SDK fixtures/adapters are not yet recorded.</p><code>OTel-native works first</code></article>
+        <article class="capability" data-status="planned"><div class="cap-top"><span class="pill planned">Planned</span><span class="num">12</span></div><h3>Queryable durable storage</h3><p>DuckDB local, ClickHouse hosted, Parquet event tables, hot reload, and durable gate sessions are not current code.</p><code>product specification</code></article>
+      </div>
+    </section>
+
+    <section id="retrieval">
+      <div class="section-head reveal">
+        <div><div class="eyebrow">05 · Retrieval map</div><h2>How data<br>comes back out.</h2></div>
+        <p class="section-intro">Retrieval is file- and command-oriented today. Each view is derived from the same in-memory case list during an analysis run.</p>
+      </div>
+
+      <div class="retrieval-wrap reveal">
+        <div class="retrieval-row head"><span>Consumer</span><span>Reads</span><span>Returns</span><span>Durability</span></div>
+        <div class="retrieval-row"><strong>Operator / CI</strong><code>aelio analyze ./spool</code><span>Counts, spend-ranked variants, findings, violations</span><span>terminal only</span></div>
+        <div class="retrieval-row"><strong>Reviewer</strong><code>--report report.html</code><span>Self-contained visual report for browser sharing</span><span>file</span></div>
+        <div class="retrieval-row"><strong>Process miner</strong><code>--xes events.xes</code><span>Standard XES trace/event structure</span><span>file</span></div>
+        <div class="retrieval-row"><strong>Rule owner</strong><code>constraints.yaml</code><span>Human-readable intent, reviewable in Git / PRs</span><span>file</span></div>
+        <div class="retrieval-row"><strong>Agent harness</strong><code>tools/list · tools/call</code><span>Filtered schemas or structured recoverable block</span><span>request scope</span></div>
+        <div class="retrieval-row"><strong>Audit pipeline</strong><code>decision_spans(session)</code><span>OTLP-shaped allow / block records</span><span>exportable</span></div>
+        <div class="retrieval-row"><strong>Health monitor</strong><code>GET /healthz</code><span>Liveness plus accepted batch count</span><span>live state</span></div>
+      </div>
+    </section>
+
+    <section id="contract">
+      <div class="section-head reveal">
+        <div><div class="eyebrow">06 · Data contract</div><h2>Small by<br>design.</h2></div>
+        <p class="section-intro">The normalized event model retains operational facts needed for process and cost analysis while leaving conversation content outside analytics.</p>
+      </div>
+
+      <div class="privacy reveal">
+        <article class="privacy-card">
+          <h3>What an Event carries</h3>
+          <ul>
+            <li><span class="check">✓</span><span><span class="mono">case_id, kind, activity, ts</span> for identity and order</span></li>
+            <li><span class="check">✓</span><span>Input, output, and cached token counts; absent values remain unknown</span></li>
+            <li><span class="check">✓</span><span>Provider and model identifiers for attributed pricing</span></li>
+            <li><span class="check">✓</span><span>Raw tool arguments for value facts; case outcome when present</span></li>
+          </ul>
+        </article>
+        <article class="privacy-card dark">
+          <h3>What stays outside normalized analytics</h3>
+          <ul>
+            <li><span class="check">—</span><span>Prompt bodies and system instructions are not copied into Events</span></li>
+            <li><span class="check">—</span><span>User or assistant message text is not used by analysis or rules</span></li>
+            <li><span class="check">—</span><span>Hidden database mutations for rules</span></li>
+            <li><span class="check">—</span><span>Guessed zeroes when usage or pricing is missing</span></li>
+            <li><span class="check">!</span><span>Raw live batches are stored verbatim; redact sensitive OTel attributes upstream</span></li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="code-panel reveal">
+        <div class="code-head"><span>Recoverable enforcement response</span><button class="copy" data-copy="blockCode">Copy JSON</button></div>
+        <pre id="blockCode">{
+  <span class="k">"error"</span>: <span class="s">"constraint_violation"</span>,
+  <span class="k">"rule"</span>: <span class="s">"R-01"</span>,
+  <span class="k">"message"</span>: <span class="s">"issue_refund requires verify_eligibility earlier in this case."</span>,
+  <span class="k">"recoverable"</span>: <span class="n">true</span>,
+  <span class="k">"suggestion"</span>: <span class="s">"Call verify_eligibility first."</span>
+}</pre>
+      </div>
+    </section>
+
+    <section id="limits">
+      <div class="section-head reveal">
+        <div><div class="eyebrow">07 · Honest edges</div><h2>Where the map<br>currently ends.</h2></div>
+        <p class="section-intro">These are the boundaries a production design should resolve before treating Aelio as a durable platform rather than a local analysis and enforcement core.</p>
+      </div>
+      <div class="limits reveal">
+        <article class="limit-card"><h3>No event warehouse yet</h3><p>Analysis rereads a folder or CSV into memory. There is no query API, retention policy, compaction, incremental index, tenant model, or hosted persistence.</p></article>
+        <article class="limit-card"><h3>Gate state is restart-local</h3><p>Session sequences, facts, timestamps, tokens, and decisions are lock-protected but in memory; restart and horizontal-scale semantics need a state adapter.</p></article>
+        <article class="limit-card"><h3>Transport shell remains</h3><p>The MCP-style proxy logic is tested, but production stdio/HTTP server packaging and operational controls are not part of the current CLI.</p></article>
+        <article class="limit-card"><h3>Coverage is OTel-led</h3><p>Pydantic AI is exercised live. Non-OTel-native framework adapters, a process-map UI, warn-level configuration, and hot reload remain unfinished.</p></article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell footer">
+    <div><h2>The useful shape is a loop.</h2><p>Evidence becomes a model of actual behaviour; that model becomes reviewable intent; the gate applies intent; every decision becomes fresh evidence. Aelio already implements this core loop—the next architectural work is durable, queryable state around it.</p></div>
+    <ul class="source-list">
+      <li class="mono">Source audit</li>
+      <li>aelio-backend.md · current implementation reference</li>
+      <li>aelio/*.py · analysis pipeline</li>
+      <li>aelio_gate/*.py · enforcement core</li>
+      <li>tests/* · 62 passing checks</li>
+      <li>aelio-spec.md · planned storage direction</li>
+    </ul>
+  </footer>
+
+  <script>
+    const stages = [
+      {
+        index: "01", kicker: "Capture · ingress", title: "Receive evidence without changing the agent.",
+        copy: "Aelio accepts the telemetry an agent already emits: a folder of OTLP JSON, live OTLP/HTTP batches, or an ABM-flavoured CSV event log.",
+        aLabel: "Accepted now", a: "<ul><li>OTLP JSON directory</li><li>Live JSON or protobuf at <code>/v1/traces</code></li><li>ABM/XES-flavoured CSV adapter</li></ul>",
+        bLabel: "Trust boundary", b: "<p>Optional bearer token, 32 MiB request cap, content-type checks, JSON error responses, and a liveness endpoint.</p>"
+      },
+      {
+        index: "02", kicker: "Land · durable raw evidence", title: "Commit whole batches—or nothing.",
+        copy: "Every accepted live OTLP batch is written to the operator-selected spool directory. A temporary file is atomically renamed, so analysis never observes a half-written document.",
+        aLabel: "Stored shape", a: "<p>One sequence-numbered, millisecond-stamped <code>traces-…json</code> file per accepted request.</p>",
+        bLabel: "Retrieval", b: "<p><code>read_folder()</code> sorts and loads every JSON file, reports unreadable names, and continues with the usable evidence.</p>"
+      },
+      {
+        index: "03", kicker: "Normalize · common language", title: "Flatten framework-shaped spans into Events.",
+        copy: "CamelCase and snake_case OTLP encodings, plus both generations of GenAI semantic conventions, resolve to one small operational event model.",
+        aLabel: "Event fields", a: "<p><code>case · kind · activity · timestamp · tokens · provider · model · args · outcome</code></p>",
+        bLabel: "Quality ledger", b: "<p>Counts total, LLM, tool, unmapped, and orphan spans; tracks usage completeness. Missing values remain <code>None</code>, never zero.</p>"
+      },
+      {
+        index: "04", kicker: "Structure · cases & paths", title: "Turn a session into behaviour that can be compared.",
+        copy: "A root agent span resolves the session identity. Ordered events become a Case with an exact tool sequence for rules and a stable, loop-collapsed path for grouping.",
+        aLabel: "Two views", a: "<ul><li><code>raw_path</code> preserves every call</li><li><code>path</code> collapses consecutive retries into <code>activity ⟲</code></li></ul>",
+        bLabel: "Accumulated state", b: "<p>Input/output/cached tokens, cost, LLM step series, repeat count, outcome, and original events.</p>"
+      },
+      {
+        index: "05", kicker: "Understand · analytics", title: "Collapse traffic into costed behavioural variants.",
+        copy: "Cases group by path, then rank by attributed spend. A findings engine looks across the population for expensive tails, loops, growth, cache loss, model mismatch, and failed outcomes.",
+        aLabel: "Variant output", a: "<p>Count, traffic share, median and p95 tokens, median cost, spend, spend share, and sample case IDs.</p>",
+        bLabel: "Pricing rule", b: "<p>Tokens are primary. Dollars derive from a versioned map. Any unpriced step makes the containing cost <code>unknown</code>.</p>"
+      },
+      {
+        index: "06", kicker: "Govern · intent vs reality", title: "Keep policy readable, reviewable, and testable.",
+        copy: "The same YAML vocabulary powers offline evaluation, strict rule mining, and the online gate. Divergence shows what was declared, what held, which cases violated it, and what the log suggests is missing.",
+        aLabel: "Rule families", a: "<p><code>precedence · prohibition · value · freshness · cost</code></p>",
+        bLabel: "Persistence", b: "<p>The YAML file lives in the customer's repository—not a hidden database—so intent can be reviewed and versioned in Git.</p>"
+      },
+      {
+        index: "07", kicker: "Enforce · dispatch boundary", title: "Remove temptation, then verify the request.",
+        copy: "Before the model chooses, sequence rules filter the available tool schema. After it requests a call, the gate checks ordering, numeric facts, freshness, token ceilings, and repeat caps.",
+        aLabel: "Session memory", a: "<p>Sequence, numeric fact ledger, last-run timestamps, token counter, and decision list—isolated by session and lock-protected.</p>",
+        bLabel: "Block behaviour", b: "<p>A blocked call never reaches the backend. The model receives a structured, recoverable error with a reason and suggested next action.</p>"
+      },
+      {
+        index: "08", kicker: "Return evidence · audit", title: "Make enforcement observable too.",
+        copy: "Every gate decision is recorded. The engine can expose those records as OTLP-shaped spans, allowing blocked attempts and recoveries to re-enter the same analysis lifecycle.",
+        aLabel: "Audit fields", a: "<p><code>verdict · rule id · tool · session · timestamp</code></p>",
+        bLabel: "The closed loop", b: "<p>Decision spans → OTLP spool → events → cases → divergence. Governance produces the evidence used to improve governance.</p>"
+      }
+    ];
+
+    const stageButtons = [...document.querySelectorAll('.stage')];
+    const view = document.getElementById('stageView');
+    function renderStage(i) {
+      const s = stages[i];
+      stageButtons.forEach((b, n) => b.classList.toggle('active', n === i));
+      view.dataset.index = s.index;
+      document.getElementById('stageKicker').textContent = s.kicker;
+      document.getElementById('stageTitle').textContent = s.title;
+      document.getElementById('stageCopy').textContent = s.copy;
+      document.getElementById('detailALabel').textContent = s.aLabel;
+      document.getElementById('detailA').innerHTML = s.a;
+      document.getElementById('detailBLabel').textContent = s.bLabel;
+      document.getElementById('detailB').innerHTML = s.b;
+    }
+    stageButtons.forEach((button, i) => button.addEventListener('click', () => renderStage(i)));
+    renderStage(0);
+
+    const filters = [...document.querySelectorAll('.filter')];
+    const capabilities = [...document.querySelectorAll('.capability')];
+    const capCount = document.getElementById('capCount');
+    filters.forEach(button => button.addEventListener('click', () => {
+      const selected = button.dataset.filter;
+      filters.forEach(b => b.classList.toggle('active', b === button));
+      let visible = 0;
+      capabilities.forEach(card => {
+        const show = selected === 'all' || card.dataset.status === selected;
+        card.classList.toggle('hidden', !show);
+        if (show) visible += 1;
+      });
+      capCount.textContent = `${visible} ${visible === 1 ? 'capability' : 'capabilities'}`;
+    }));
+
+    document.querySelectorAll('[data-copy]').forEach(button => button.addEventListener('click', async () => {
+      const target = document.getElementById(button.dataset.copy);
+      try {
+        await navigator.clipboard.writeText(target.innerText);
+        const old = button.textContent;
+        button.textContent = 'Copied';
+        setTimeout(() => button.textContent = old, 1200);
+      } catch (_) {
+        button.textContent = 'Select text to copy';
+      }
+    }));
+
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: .09 });
+    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+  </script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# What the operator believes the shop-support process does.
+# Hand-written before any traces existed — the cold-start answer.
+version: 1
+constraints:
+  - id: R-01
+    type: precedence
+    require: verify_eligibility
+    before: issue_refund
+  - id: R-02
+    type: prohibition
+    never: escalate_to_human
+    after: close_ticket
+  - id: R-03
+    type: value
+    assert: issue_refund.amount <= issue_refund.order_total
+  - id: R-04
+    type: freshness
+    fact: check_inventory.in_stock
+    max_age: 120s
+    before: replace_item
+  - id: C-01
+    type: cost
+    per_case_tokens: 40000
+  - id: C-02
+    type: cost
+    max_tool_repeats: 2

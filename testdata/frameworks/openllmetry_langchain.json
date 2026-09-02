@@ -1,0 +1,474 @@
+{
+ "resourceSpans": [
+  {
+   "resource": {
+    "attributes": []
+   },
+   "scopeSpans": [
+    {
+     "scope": {
+      "name": "opentelemetry.instrumentation.langchain"
+     },
+     "spans": [
+      {
+       "traceId": "16d6842c90e2874c10edc561b31b57fe",
+       "spanId": "f3da61413316baa5",
+       "name": "GenericFakeChatModel.chat",
+       "startTimeUnixNano": "1788350023613284727",
+       "endTimeUnixNano": "1788350023613588863",
+       "attributes": [
+        {
+         "key": "traceloop.workflow.name",
+         "value": {
+          "stringValue": ""
+         }
+        },
+        {
+         "key": "traceloop.entity.path",
+         "value": {
+          "stringValue": ""
+         }
+        },
+        {
+         "key": "traceloop.association.properties.ls_provider",
+         "value": {
+          "stringValue": "genericfakechatmodel"
+         }
+        },
+        {
+         "key": "traceloop.association.properties.ls_model_type",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "traceloop.association.properties.ls_integration",
+         "value": {
+          "stringValue": "langchain_chat_model"
+         }
+        },
+        {
+         "key": "traceloop.association.properties.lc_versions",
+         "value": {
+          "stringValue": "{'langchain-core': '1.6.1'}"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "langchain"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "unknown"
+         }
+        },
+        {
+         "key": "gen_ai.response.model",
+         "value": {
+          "stringValue": "unknown"
+         }
+        },
+        {
+         "key": "gen_ai.input.messages",
+         "value": {
+          "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"refund order 8841\"}]}]"
+         }
+        },
+        {
+         "key": "gen_ai.output.messages",
+         "value": {
+          "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"tool_call\", \"id\": \"call_1\", \"name\": \"issue_refund\", \"arguments\": {\"amount\": 45.0, \"order_total\": 60.0}}], \"finish_reason\": \"\"}]"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "16d6842c90e2874c10edc561b31b57fe",
+       "spanId": "be490d97bc2c4e66",
+       "name": "execute_tool issue_refund",
+       "startTimeUnixNano": "1788350023613792687",
+       "endTimeUnixNano": "1788350023614077970",
+       "attributes": [
+        {
+         "key": "traceloop.workflow.name",
+         "value": {
+          "stringValue": ""
+         }
+        },
+        {
+         "key": "traceloop.entity.path",
+         "value": {
+          "stringValue": ""
+         }
+        },
+        {
+         "key": "traceloop.span.kind",
+         "value": {
+          "stringValue": "tool"
+         }
+        },
+        {
+         "key": "traceloop.entity.name",
+         "value": {
+          "stringValue": "issue_refund"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "langchain"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "issue_refund"
+         }
+        },
+        {
+         "key": "gen_ai.tool.type",
+         "value": {
+          "stringValue": "function"
+         }
+        },
+        {
+         "key": "gen_ai.tool.description",
+         "value": {
+          "stringValue": "Refund an order."
+         }
+        },
+        {
+         "key": "traceloop.entity.input",
+         "value": {
+          "stringValue": "{\"input_str\": \"{'amount': 45.0, 'order_total': 60.0}\", \"tags\": [], \"metadata\": {}, \"inputs\": {\"amount\": 45.0, \"order_total\": 60.0}, \"kwargs\": {\"color\": \"green\", \"name\": null, \"tool_call_id\": null}}"
+         }
+        },
+        {
+         "key": "gen_ai.tool.call.arguments",
+         "value": {
+          "stringValue": "{\"input_str\": \"{'amount': 45.0, 'order_total': 60.0}\", \"tags\": [], \"metadata\": {}, \"inputs\": {\"amount\": 45.0, \"order_total\": 60.0}, \"kwargs\": {\"color\": \"green\", \"name\": null, \"tool_call_id\": null}}"
+         }
+        },
+        {
+         "key": "gen_ai.task.status",
+         "value": {
+          "stringValue": "success"
+         }
+        },
+        {
+         "key": "traceloop.entity.output",
+         "value": {
+          "stringValue": "{\"output\": \"{\\\"refunded\\\": 45.0, \\\"of_total\\\": 60.0}\", \"kwargs\": {\"tags\": [], \"color\": \"green\", \"name\": \"issue_refund\"}}"
+         }
+        },
+        {
+         "key": "gen_ai.tool.call.result",
+         "value": {
+          "stringValue": "{\"output\": \"{\\\"refunded\\\": 45.0, \\\"of_total\\\": 60.0}\", \"kwargs\": {\"tags\": [], \"color\": \"green\", \"name\": \"issue_refund\"}}"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "16d6842c90e2874c10edc561b31b57fe",
+       "spanId": "dc385baca5ca20f3",
+       "name": "GenericFakeChatModel.chat",
+       "startTimeUnixNano": "1788350023614215889",
+       "endTimeUnixNano": "1788350023614395066",
+       "attributes": [
+        {
+         "key": "traceloop.workflow.name",
+         "value": {
+          "stringValue": ""
+         }
+        },
+        {
+         "key": "traceloop.entity.path",
+         "value": {
+          "stringValue": ""
+         }
+        },
+        {
+         "key": "traceloop.association.properties.ls_provider",
+         "value": {
+          "stringValue": "genericfakechatmodel"
+         }
+        },
+        {
+         "key": "traceloop.association.properties.ls_model_type",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "traceloop.association.properties.ls_integration",
+         "value": {
+          "stringValue": "langchain_chat_model"
+         }
+        },
+        {
+         "key": "traceloop.association.properties.lc_versions",
+         "value": {
+          "stringValue": "{'langchain-core': '1.6.1'}"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "langchain"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "unknown"
+         }
+        },
+        {
+         "key": "gen_ai.response.model",
+         "value": {
+          "stringValue": "unknown"
+         }
+        },
+        {
+         "key": "gen_ai.input.messages",
+         "value": {
+          "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"now close it\"}]}]"
+         }
+        },
+        {
+         "key": "gen_ai.output.messages",
+         "value": {
+          "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"tool_call\", \"id\": \"call_2\", \"name\": \"close_ticket\", \"arguments\": {}}], \"finish_reason\": \"\"}]"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "16d6842c90e2874c10edc561b31b57fe",
+       "spanId": "a030b96437aef697",
+       "name": "execute_tool close_ticket",
+       "startTimeUnixNano": "1788350023614542512",
+       "endTimeUnixNano": "1788350023614748924",
+       "attributes": [
+        {
+         "key": "traceloop.workflow.name",
+         "value": {
+          "stringValue": ""
+         }
+        },
+        {
+         "key": "traceloop.entity.path",
+         "value": {
+          "stringValue": ""
+         }
+        },
+        {
+         "key": "traceloop.span.kind",
+         "value": {
+          "stringValue": "tool"
+         }
+        },
+        {
+         "key": "traceloop.entity.name",
+         "value": {
+          "stringValue": "close_ticket"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "langchain"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "close_ticket"
+         }
+        },
+        {
+         "key": "gen_ai.tool.type",
+         "value": {
+          "stringValue": "function"
+         }
+        },
+        {
+         "key": "gen_ai.tool.description",
+         "value": {
+          "stringValue": "Close the ticket."
+         }
+        },
+        {
+         "key": "traceloop.entity.input",
+         "value": {
+          "stringValue": "{\"input_str\": \"{}\", \"tags\": [], \"metadata\": {}, \"inputs\": {}, \"kwargs\": {\"color\": \"green\", \"name\": null, \"tool_call_id\": null}}"
+         }
+        },
+        {
+         "key": "gen_ai.tool.call.arguments",
+         "value": {
+          "stringValue": "{\"input_str\": \"{}\", \"tags\": [], \"metadata\": {}, \"inputs\": {}, \"kwargs\": {\"color\": \"green\", \"name\": null, \"tool_call_id\": null}}"
+         }
+        },
+        {
+         "key": "gen_ai.task.status",
+         "value": {
+          "stringValue": "success"
+         }
+        },
+        {
+         "key": "traceloop.entity.output",
+         "value": {
+          "stringValue": "{\"output\": \"{\\\"closed\\\": true}\", \"kwargs\": {\"tags\": [], \"color\": \"green\", \"name\": \"close_ticket\"}}"
+         }
+        },
+        {
+         "key": "gen_ai.tool.call.result",
+         "value": {
+          "stringValue": "{\"output\": \"{\\\"closed\\\": true}\", \"kwargs\": {\"tags\": [], \"color\": \"green\", \"name\": \"close_ticket\"}}"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "16d6842c90e2874c10edc561b31b57fe",
+       "spanId": "35048aab6bfb134a",
+       "name": "GenericFakeChatModel.chat",
+       "startTimeUnixNano": "1788350023614871109",
+       "endTimeUnixNano": "1788350023615037162",
+       "attributes": [
+        {
+         "key": "traceloop.workflow.name",
+         "value": {
+          "stringValue": ""
+         }
+        },
+        {
+         "key": "traceloop.entity.path",
+         "value": {
+          "stringValue": ""
+         }
+        },
+        {
+         "key": "traceloop.association.properties.ls_provider",
+         "value": {
+          "stringValue": "genericfakechatmodel"
+         }
+        },
+        {
+         "key": "traceloop.association.properties.ls_model_type",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "traceloop.association.properties.ls_integration",
+         "value": {
+          "stringValue": "langchain_chat_model"
+         }
+        },
+        {
+         "key": "traceloop.association.properties.lc_versions",
+         "value": {
+          "stringValue": "{'langchain-core': '1.6.1'}"
+         }
+        },
+        {
+         "key": "gen_ai.provider.name",
+         "value": {
+          "stringValue": "langchain"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "unknown"
+         }
+        },
+        {
+         "key": "gen_ai.response.model",
+         "value": {
+          "stringValue": "unknown"
+         }
+        },
+        {
+         "key": "gen_ai.input.messages",
+         "value": {
+          "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"confirm to customer\"}]}]"
+         }
+        },
+        {
+         "key": "gen_ai.output.messages",
+         "value": {
+          "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Refund issued.\"}], \"finish_reason\": \"\"}]"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "16d6842c90e2874c10edc561b31b57fe",
+       "spanId": "901e134267cfe384",
+       "name": "invoke_agent support-agent",
+       "startTimeUnixNano": "1788350023613008642",
+       "endTimeUnixNano": "1788350023615055797",
+       "attributes": [
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "invoke_agent"
+         }
+        },
+        {
+         "key": "gen_ai.agent.name",
+         "value": {
+          "stringValue": "support-agent"
+         }
+        },
+        {
+         "key": "session.id",
+         "value": {
+          "stringValue": "ses_tl_001"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
