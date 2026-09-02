@@ -1,0 +1,180 @@
+from __future__ import annotations
+
+import threading
+import time
+from dataclasses import dataclass, field
+
+from aelio.constraints import _OPS, _VALUE_RE, Rule
+
+
+@dataclass
+class SessionState:
+    session_id: str
+    sequence: list[str] = field(default_factory=list)          # tool activities so far
+    facts: dict[str, tuple[float, int]] = field(default_factory=dict)  # name -> (value, ts_ns)
+    fact_ts: dict[str, int] = field(default_factory=dict)      # tool -> last-run ts_ns
+    tokens: int = 0
+    decisions: list[dict] = field(default_factory=list)
+    lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def consecutive_run(self, tool: str) -> int:
+        n = 0
+        for a in reversed(self.sequence):
+            if a != tool:
+                break
+            n += 1
+        return n
+
+
+@dataclass
+class Decision:
+    verdict: str                 # allow | warn | block
+    rule_id: str | None = None
+    message: str | None = None
+    suggestion: str | None = None
+
+    @property
+    def blocked(self) -> bool:
+        return self.verdict == "block"
+
+    def error_payload(self) -> dict:
+        """The structured, recoverable error returned to the model on a block."""
+        return {"error": "constraint_violation", "rule": self.rule_id,
+                "message": self.message, "recoverable": True,
+                "suggestion": self.suggestion}
+
+
+def _now_ns() -> int:
+    return time.time_ns()
+
+
+class Gate:
+    """Holds per-session state and applies constraint rules at dispatch time."""
+
+    def __init__(self, rules: list[Rule]):
+        self.rules = rules
+        self._sessions: dict[str, SessionState] = {}
+        self._store_lock = threading.Lock()
+
+    def session(self, session_id: str) -> SessionState:
+        with self._store_lock:
+            if session_id not in self._sessions:
+                self._sessions[session_id] = SessionState(session_id)
+            return self._sessions[session_id]
+
+    # ------------------------------------------------------------- pre-call
+
+    def filter_tools(self, session_id: str, tools: list[str]) -> list[str]:
+        """Remove tools whose sequence rules are unmet — the model never sees
+        the option, the gentler intervention."""
+        s = self.session(session_id)
+        with s.lock:
+            out = []
+            for t in tools:
+                if any(self._sequence_block(r, s, t) for r in self.rules):
+                    continue
+                out.append(t)
+            return out
+
+    def _sequence_block(self, r: Rule, s: SessionState, tool: str) -> bool:
+        p = r.params
+        if r.type == "precedence" and p["before"] == tool:
+            return p["require"] not in s.sequence
+        if r.type in ("prohibition", "not_succession") and p["never"] == tool:
+            return p["after"] in s.sequence
+        return False
+
+    # ------------------------------------------------------------ post-call
+
+    def check_call(self, session_id: str, tool: str, args: dict | None = None,
+                   ts_ns: int | None = None) -> Decision:
+        s = self.session(session_id)
+        args = args or {}
+        ts = ts_ns if ts_ns is not None else _now_ns()
+        with s.lock:
+            d = self._decide(s, tool, args, ts)
+            s.decisions.append(self._decision_record(s, tool, d, ts))
+            return d
+
+    def _decide(self, s: SessionState, tool: str, args: dict, ts: int) -> Decision:
+        for r in self.rules:
+            p = r.params
+            if self._sequence_block(r, s, tool):
+                if r.type == "precedence":
+                    return Decision("block", r.id,
+                                    f"{tool} requires {p['require']} earlier in this case.",
+                                    f"Call {p['require']} first.")
+                return Decision("block", r.id,
+                                f"{tool} must never follow {p['after']}.",
+                                "This action is not available any more in this case.")
+            if r.type == "value":
+                m = _VALUE_RE.match(p["assert"])
+                lhs, op, rhs = m.group(1), m.group(2), m.group(3)
+                lt, la = lhs.split(".", 1)
+                vals = dict(((f"{tool}.{k}", float(v)) for k, v in args.items()
+                             if isinstance(v, (int, float)) and not isinstance(v, bool)))
+                if lt == tool and f"{tool}.{la}" in vals:
+                    rhs_val = vals.get(rhs, s.facts.get(rhs, (None, 0))[0])
+                    if rhs_val is not None and not _OPS[op](vals[f"{tool}.{la}"], rhs_val):
+                        return Decision("block", r.id,
+                                        f"{p['assert']} violated "
+                                        f"({vals[f'{tool}.{la}']} vs {rhs_val}).",
+                                        "Adjust the arguments to satisfy the constraint.")
+            if r.type == "freshness" and p["before"] == tool:
+                src = p["fact"].split(".")[0]
+                last = s.fact_ts.get(src)
+                if last is None or ts - last > p["max_age"] * 1_000_000_000:
+                    return Decision("block", r.id,
+                                    f"{p['fact']} is stale or unread "
+                                    f"(freshness {p['max_age']}s required before {tool}).",
+                                    f"Call {src} again, then retry.")
+            if r.type == "cost":
+                if "per_case_tokens" in p and s.tokens > p["per_case_tokens"]:
+                    return Decision("block", r.id,
+                                    f"case token ceiling {p['per_case_tokens']:,} exceeded "
+                                    f"({s.tokens:,} used).",
+                                    "Summarise and finish, or escalate to a human.")
+                if "max_tool_repeats" in p and s.consecutive_run(tool) >= p["max_tool_repeats"]:
+                    return Decision("block", r.id,
+                                    f"{tool} already ran {s.consecutive_run(tool)} times "
+                                    "in a row.",
+                                    "Try a different approach; repeating will not help.")
+        return Decision("allow")
+
+    # ------------------------------------------------------------ recording
+
+    def record_tool(self, session_id: str, tool: str, args: dict | None = None,
+                    ts_ns: int | None = None) -> None:
+        s = self.session(session_id)
+        ts = ts_ns if ts_ns is not None else _now_ns()
+        with s.lock:
+            s.sequence.append(tool)
+            s.fact_ts[tool] = ts
+            for k, v in (args or {}).items():
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    s.facts[f"{tool}.{k}"] = (float(v), ts)
+
+    def record_llm(self, session_id: str, in_tokens: int, out_tokens: int) -> None:
+        s = self.session(session_id)
+        with s.lock:
+            s.tokens += in_tokens + out_tokens
+
+    def _decision_record(self, s: SessionState, tool: str, d: Decision, ts: int) -> dict:
+        return {"ts": ts, "session": s.session_id, "tool": tool,
+                "verdict": d.verdict, "rule": d.rule_id, "message": d.message}
+
+    def decision_spans(self, session_id: str) -> list[dict]:
+        """Every gate decision as an OTel-shaped span — enforcement writes its
+        own audit record."""
+        s = self.session(session_id)
+        with s.lock:
+            return [{
+                "name": "aelio.gate.decision",
+                "startTimeUnixNano": str(rec["ts"]), "endTimeUnixNano": str(rec["ts"]),
+                "attributes": [
+                    {"key": "aelio.gate.verdict", "value": {"stringValue": rec["verdict"]}},
+                    {"key": "aelio.gate.rule", "value": {"stringValue": rec["rule"] or ""}},
+                    {"key": "gen_ai.tool.name", "value": {"stringValue": rec["tool"]}},
+                    {"key": "session.id", "value": {"stringValue": rec["session"]}},
+                ],
+            } for rec in s.decisions]

@@ -1,0 +1,34 @@
+version: 1
+constraints:
+  # ---- support-agent
+  - id: R-01
+    type: precedence
+    require: verify_eligibility
+    before: issue_refund
+  - id: R-03
+    type: value
+    assert: issue_refund.amount <= issue_refund.order_total
+  - id: C-02
+    type: cost
+    max_tool_repeats: 2
+  # ---- claims-agent
+  - id: CL-01
+    type: precedence
+    require: verify_policy
+    before: approve_claim
+  - id: CL-02
+    type: value
+    assert: approve_claim.amount <= approve_claim.coverage_limit
+  - id: CL-03
+    type: prohibition
+    never: approve_claim
+    after: reject_claim
+  # ---- kyc-agent
+  - id: KY-01
+    type: precedence
+    require: run_sanctions_check
+    before: open_account
+  - id: KY-02
+    type: prohibition
+    never: open_account
+    after: flag_review

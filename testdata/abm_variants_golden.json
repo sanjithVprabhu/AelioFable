@@ -1,0 +1,173 @@
+[
+ {
+  "path": [],
+  "n": 105
+ },
+ {
+  "path": [
+   "process_order \u27f2",
+   "check_inventory",
+   "update_stock",
+   "prepare_order"
+  ],
+  "n": 44
+ },
+ {
+  "path": [
+   "process_order",
+   "check_inventory",
+   "update_stock",
+   "prepare_order"
+  ],
+  "n": 39
+ },
+ {
+  "path": [
+   "process_order"
+  ],
+  "n": 32
+ },
+ {
+  "path": [
+   "offer_refund"
+  ],
+  "n": 25
+ },
+ {
+  "path": [
+   "process_order \u27f2"
+  ],
+  "n": 10
+ },
+ {
+  "path": [
+   "process_order \u27f2",
+   "check_inventory",
+   "update_stock",
+   "prepare_order",
+   "remake_order_item"
+  ],
+  "n": 7
+ },
+ {
+  "path": [
+   "process_order",
+   "check_inventory",
+   "update_stock",
+   "estimate_prep_time",
+   "prepare_order"
+  ],
+  "n": 7
+ },
+ {
+  "path": [
+   "process_order",
+   "check_inventory",
+   "update_stock",
+   "prepare_order",
+   "remake_order_item",
+   "estimate_prep_time"
+  ],
+  "n": 6
+ },
+ {
+  "path": [
+   "process_order \u27f2",
+   "check_inventory",
+   "update_stock",
+   "prepare_order",
+   "remake_order_item",
+   "estimate_prep_time"
+  ],
+  "n": 5
+ },
+ {
+  "path": [
+   "offer_refund \u27f2"
+  ],
+  "n": 4
+ },
+ {
+  "path": [
+   "process_order",
+   "calculate_total",
+   "check_inventory",
+   "update_stock",
+   "prepare_order"
+  ],
+  "n": 3
+ },
+ {
+  "path": [
+   "process_order \u27f2",
+   "check_inventory",
+   "get_alternatives",
+   "check_inventory",
+   "update_stock",
+   "prepare_order"
+  ],
+  "n": 3
+ },
+ {
+  "path": [
+   "process_order",
+   "check_inventory",
+   "update_stock",
+   "estimate_prep_time",
+   "prepare_order",
+   "remake_order_item"
+  ],
+  "n": 3
+ },
+ {
+  "path": [
+   "process_order",
+   "check_inventory",
+   "update_stock",
+   "prepare_order",
+   "remake_order_item"
+  ],
+  "n": 3
+ },
+ {
+  "path": [
+   "offer_partial_refund"
+  ],
+  "n": 3
+ },
+ {
+  "path": [
+   "process_order",
+   "check_inventory",
+   "get_alternatives",
+   "check_inventory",
+   "update_stock",
+   "prepare_order"
+  ],
+  "n": 3
+ },
+ {
+  "path": [
+   "process_order",
+   "check_inventory",
+   "get_alternatives"
+  ],
+  "n": 3
+ },
+ {
+  "path": [
+   "process_order \u27f2",
+   "check_inventory",
+   "update_stock",
+   "estimate_prep_time",
+   "prepare_order"
+  ],
+  "n": 3
+ },
+ {
+  "path": [
+   "remake_order_item"
+  ],
+  "n": 2
+ }
+]

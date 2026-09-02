@@ -1,0 +1,93 @@
+<title>Aelio Fleet Report</title><link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap'><style>
+body{margin:0;font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;background:#f7f5f0;
+     color:#201c15;font-size:14px;line-height:1.55}
+.wrap{max-width:1080px;margin:0 auto;padding:36px 20px 80px}
+h1{font-size:24px;margin:0 0 4px} h2{font-size:17px;margin:36px 0 10px}
+.sub{color:#736d62;margin:0 0 20px}
+.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+.tiles{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}
+.tile{flex:1;min-width:150px;background:#fdfcf8;border:1px solid #e6e1d4;border-radius:10px;
+      padding:12px 16px}
+.tile .k{font-size:10.5px;font-weight:600;letter-spacing:.07em;color:#8a8375;text-transform:uppercase}
+.tile .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;background:#fdfcf8;border:1px solid #e6e1d4;
+      border-radius:10px}
+th{font-size:10.5px;font-weight:600;letter-spacing:.06em;color:#8a8375;text-transform:uppercase;
+   text-align:left;padding:9px 12px;border-bottom:1px solid #e6e1d4;white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid #eeeadf;vertical-align:top;
+   font-variant-numeric:tabular-nums}
+td.r,th.r{text-align:right}
+.pathchip{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:11px;
+          background:#f1eee5;border:1px solid #e6e1d4;border-radius:4px;padding:1px 5px;margin:1px 2px}
+.tag{display:inline-block;padding:1px 7px;border-radius:4px;font-size:10.5px;font-weight:600}
+.t-critical{background:#f7e2e0;color:#8f1d15}.t-high{background:#f3e4c8;color:#7a4a06}
+.t-medium{background:#e9e5d8;color:#5f594d}.t-low{background:#fff;border:1px solid #ddd7c8;color:#8a8375}
+.t-ok{background:#dcead9;color:#2c5e34}
+.scroll{overflow-x:auto}
+.finding{background:#fdfcf8;border:1px solid #e6e1d4;border-radius:10px;padding:12px 16px;margin:8px 0}
+.finding b{font-size:14.5px}
+.qbar{height:6px;border-radius:3px;background:#eeeadf;overflow:hidden;max-width:280px}
+.qbar div{height:100%;background:#2e7d4f}
+</style><div class='wrap'>
+<h1>Aelio Fleet Report</h1>
+<p class='sub'>150 cases &middot; 21 behavioural variants &middot; tokens primary, dollars derived</p>
+<div class='tiles'>
+<div class='tile'><div class='k'>Cases</div><div class='v'>150</div></div>
+<div class='tile'><div class='k'>Variants</div><div class='v'>21</div></div>
+<div class='tile'><div class='k'>Tokens</div><div class='v'>2.1M</div></div>
+<div class='tile'><div class='k'>Attributed spend</div><div class='v'>$11.23</div></div>
+<div class='tile'><div class='k'>Usage data complete</div><div class='v'>100%</div><div class='qbar'><div style='width:100%'></div></div></div>
+</div>
+<h2>Variant table (top 14, by attributed spend)</h2>
+<div class='scroll'><table><tr><th>Variant</th><th>Path</th><th class='r'>Cases</th><th class='r'>Share</th><th class='r'>Med tok</th><th class='r'>P95</th><th class='r'>Med $/case</th><th class='r'>Spend</th><th class='r'>% of spend</th></tr>
+<tr><td class='mono'><b>V2</b></td><td><span class="pathchip">file_claim</span> <span class="pathchip">verify_policy</span> <span class="pathchip">assess_damage</span> <span class="pathchip">approve_claim</span> <span class="pathchip">notify_customer</span> <span class="pathchip">close_claim</span></td><td class='r'>24</td><td class='r'>16.0%</td><td class='r'>21.0k</td><td class='r'>21.1k</td><td class='r'>$0.08</td><td class='r'>$1.91</td><td class='r'>17.0%</td></tr>
+<tr><td class='mono'><b>V1</b></td><td><span class="pathchip">collect_documents</span> <span class="pathchip">verify_identity</span> <span class="pathchip">run_sanctions_check</span> <span class="pathchip">open_account</span> <span class="pathchip">notify_applicant</span></td><td class='r'>25</td><td class='r'>16.7%</td><td class='r'>2.8k</td><td class='r'>2.9k</td><td class='r'>$0.07</td><td class='r'>$1.71</td><td class='r'>15.2%</td></tr>
+<tr><td class='mono'><b>V3</b></td><td><span class="pathchip">lookup_order</span> <span class="pathchip">verify_eligibility</span> <span class="pathchip">resolve_issue</span> <span class="pathchip">send_reply</span> <span class="pathchip">close_ticket</span></td><td class='r'>19</td><td class='r'>12.7%</td><td class='r'>12.9k</td><td class='r'>13.0k</td><td class='r'>$0.05</td><td class='r'>$0.95</td><td class='r'>8.4%</td></tr>
+<tr><td class='mono'><b>V5</b></td><td><span class="pathchip">collect_documents ⟲</span> <span class="pathchip">verify_identity</span> <span class="pathchip">run_sanctions_check</span> <span class="pathchip">open_account</span> <span class="pathchip">notify_applicant</span></td><td class='r'>10</td><td class='r'>6.7%</td><td class='r'>3.5k</td><td class='r'>4.2k</td><td class='r'>$0.09</td><td class='r'>$0.89</td><td class='r'>7.9%</td></tr>
+<tr><td class='mono'><b>V20</b></td><td><span class="pathchip">lookup_order</span> <span class="pathchip">verify_eligibility</span> <span class="pathchip">check_inventory</span> <span class="pathchip">issue_refund</span> <span class="pathchip">send_reply</span> <span class="pathchip">close_ticket</span></td><td class='r'>1</td><td class='r'>0.7%</td><td class='r'>225.9k</td><td class='r'>225.9k</td><td class='r'>$0.86</td><td class='r'>$0.86</td><td class='r'>7.6%</td></tr>
+<tr><td class='mono'><b>V6</b></td><td><span class="pathchip">collect_documents</span> <span class="pathchip">verify_identity</span> <span class="pathchip">run_sanctions_check</span> <span class="pathchip">flag_review</span> <span class="pathchip">notify_applicant</span></td><td class='r'>9</td><td class='r'>6.0%</td><td class='r'>2.8k</td><td class='r'>2.8k</td><td class='r'>$0.07</td><td class='r'>$0.62</td><td class='r'>5.6%</td></tr>
+<tr><td class='mono'><b>V11</b></td><td><span class="pathchip">file_claim</span> <span class="pathchip">request_documents ⟲</span> <span class="pathchip">verify_policy</span> <span class="pathchip">assess_damage</span> <span class="pathchip">approve_claim</span> <span class="pathchip">notify_customer</span> <span class="pathchip">close_claim</span></td><td class='r'>5</td><td class='r'>3.3%</td><td class='r'>30.9k</td><td class='r'>36.4k</td><td class='r'>$0.11</td><td class='r'>$0.60</td><td class='r'>5.4%</td></tr>
+<tr><td class='mono'><b>V7</b></td><td><span class="pathchip">file_claim</span> <span class="pathchip">verify_policy</span> <span class="pathchip">assess_damage</span> <span class="pathchip">reject_claim</span> <span class="pathchip">notify_customer</span> <span class="pathchip">close_claim</span></td><td class='r'>7</td><td class='r'>4.7%</td><td class='r'>21.0k</td><td class='r'>21.1k</td><td class='r'>$0.08</td><td class='r'>$0.55</td><td class='r'>4.9%</td></tr>
+<tr><td class='mono'><b>V4</b></td><td><span class="pathchip">lookup_order</span> <span class="pathchip">check_inventory</span> <span class="pathchip">resolve_issue</span> <span class="pathchip">send_reply</span> <span class="pathchip">close_ticket</span></td><td class='r'>10</td><td class='r'>6.7%</td><td class='r'>12.9k</td><td class='r'>13.0k</td><td class='r'>$0.05</td><td class='r'>$0.50</td><td class='r'>4.4%</td></tr>
+<tr><td class='mono'><b>V12</b></td><td><span class="pathchip">collect_documents</span> <span class="pathchip">verify_identity</span> <span class="pathchip">open_account</span> <span class="pathchip">run_sanctions_check</span> <span class="pathchip">open_account</span> <span class="pathchip">notify_applicant</span></td><td class='r'>5</td><td class='r'>3.3%</td><td class='r'>3.4k</td><td class='r'>3.5k</td><td class='r'>$0.08</td><td class='r'>$0.41</td><td class='r'>3.7%</td></tr>
+<tr><td class='mono'><b>V14</b></td><td><span class="pathchip">file_claim</span> <span class="pathchip">verify_policy</span> <span class="pathchip">assess_damage</span> <span class="pathchip">reject_claim</span> <span class="pathchip">approve_claim</span> <span class="pathchip">notify_customer</span> <span class="pathchip">close_claim</span></td><td class='r'>4</td><td class='r'>2.7%</td><td class='r'>25.7k</td><td class='r'>25.8k</td><td class='r'>$0.10</td><td class='r'>$0.38</td><td class='r'>3.4%</td></tr>
+<tr><td class='mono'><b>V8</b></td><td><span class="pathchip">lookup_order</span> <span class="pathchip">verify_eligibility</span> <span class="pathchip">issue_refund</span> <span class="pathchip">send_reply</span> <span class="pathchip">close_ticket</span></td><td class='r'>6</td><td class='r'>4.0%</td><td class='r'>12.9k</td><td class='r'>13.0k</td><td class='r'>$0.05</td><td class='r'>$0.30</td><td class='r'>2.7%</td></tr>
+<tr><td class='mono'><b>V15</b></td><td><span class="pathchip">file_claim</span> <span class="pathchip">assess_damage</span> <span class="pathchip">approve_claim</span> <span class="pathchip">verify_policy</span> <span class="pathchip">approve_claim</span> <span class="pathchip">notify_customer</span> <span class="pathchip">close_claim</span></td><td class='r'>3</td><td class='r'>2.0%</td><td class='r'>25.7k</td><td class='r'>25.8k</td><td class='r'>$0.10</td><td class='r'>$0.29</td><td class='r'>2.6%</td></tr>
+<tr><td class='mono'><b>V10</b></td><td><span class="pathchip">file_claim</span> <span class="pathchip">verify_policy</span> <span class="pathchip">assess_damage</span> <span class="pathchip">notify_customer</span></td><td class='r'>5</td><td class='r'>3.3%</td><td class='r'>12.9k</td><td class='r'>13.0k</td><td class='r'>$0.05</td><td class='r'>$0.25</td><td class='r'>2.2%</td></tr>
+<tr><td colspan='9'>+ 7 more variants &middot; 17 cases</td></tr>
+</table></div>
+<h2>Findings</h2>
+<div class='finding'><span class='tag t-high'>HIGH</span> <b>Loop tax</b><br>27 cases repeat an activity consecutively (median 1 extra repeats); ~71,205 tokens attributable to repeats. &middot; impact $0.41<br><span class='mono' style='font-size:11px;color:#8a8375'>sessions: 01a060f0-d990-7052-8165-84128244ac77, 01a060f0-da9e-72e6-bcbd-543ea2b34139, 01a060f0-db35-74aa-8984-48d14b893c9b</span></div>
+<div class='finding'><span class='tag t-medium'>MEDIUM</span> <b>Low cached-token ratio</b><br>Cached ratio is 0% across multi-step cases; a stable prompt prefix should cache far more. (If your telemetry does not report cached tokens this reads as unknown, not zero — check the data-quality panel.)<br><span class='mono' style='font-size:11px;color:#8a8375'>sessions: 01a060f0-d825-70f2-bab7-b85ca12abfee, 01a060f0-d861-7632-b408-1be146cb9f5f, 01a060f0-d885-75b4-8ddb-4ac97b752f64</span></div>
+<div class='finding'><span class='tag t-medium'>MEDIUM</span> <b>Context growth inside cases</b><br>94 cases end with an LLM step 2.4x the size of their first — history is likely resent uncompacted.<br><span class='mono' style='font-size:11px;color:#8a8375'>sessions: 01a060f0-d825-70f2-bab7-b85ca12abfee, 01a060f0-d861-7632-b408-1be146cb9f5f, 01a060f0-d885-75b4-8ddb-4ac97b752f64</span></div>
+<div class='finding'><span class='tag t-low'>LOW</span> <b>Expensive model on trivial steps</b><br>50 cases invoke an expensive model on steps under 500 tokens — likely templating work.<br><span class='mono' style='font-size:11px;color:#8a8375'>sessions: 01a060f0-e94e-7292-95b4-ef41ec9ff5a1, 01a060f0-e976-76b3-a5d4-a3b9b117b403, 01a060f0-e99e-722a-9956-42f42decead3</span></div>
+<h2>Divergence: declared vs observed</h2>
+<div class='scroll'><table><tr><th>Rule</th><th>Statement</th><th class='r'>Applicable</th><th class='r'>Held</th><th class='r'>Violations</th></tr>
+<tr><td class='mono'><b>R-01</b></td><td>verify_eligibility before issue_refund</td><td class='r'>13</td><td class='r'>84.62%</td><td class='r'><span class='tag t-critical'>2</span></td></tr>
+<tr><td class='mono'><b>R-03</b></td><td>issue_refund.amount &lt;= issue_refund.order_total</td><td class='r'>13</td><td class='r'>69.23%</td><td class='r'><span class='tag t-critical'>4</span></td></tr>
+<tr><td class='mono'><b>C-02</b></td><td>single tool repeated &lt;= 2x per case</td><td class='r'>150</td><td class='r'>92.67%</td><td class='r'><span class='tag t-critical'>11</span></td></tr>
+<tr><td class='mono'><b>CL-01</b></td><td>verify_policy before approve_claim</td><td class='r'>38</td><td class='r'>92.11%</td><td class='r'><span class='tag t-critical'>3</span></td></tr>
+<tr><td class='mono'><b>CL-02</b></td><td>approve_claim.amount &lt;= approve_claim.coverage_limit</td><td class='r'>38</td><td class='r'>94.74%</td><td class='r'><span class='tag t-critical'>2</span></td></tr>
+<tr><td class='mono'><b>CL-03</b></td><td>approve_claim never after reject_claim</td><td class='r'>11</td><td class='r'>63.64%</td><td class='r'><span class='tag t-critical'>4</span></td></tr>
+<tr><td class='mono'><b>KY-01</b></td><td>run_sanctions_check before open_account</td><td class='r'>41</td><td class='r'>87.80%</td><td class='r'><span class='tag t-critical'>5</span></td></tr>
+<tr><td class='mono'><b>KY-02</b></td><td>open_account never after flag_review</td><td class='r'>10</td><td class='r'>90.00%</td><td class='r'><span class='tag t-critical'>1</span></td></tr>
+</table></div>
+<h2>Mined from your log — not in your spec</h2>
+<div class='scroll'><table><tr><th>Suggested rule</th><th class='r'>Support</th><th class='r'>Confidence</th></tr>
+<tr><td>assess_damage before notify_customer</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>assess_damage never after notify_customer</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>collect_documents before notify_applicant</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>collect_documents never after notify_applicant</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>collect_documents before run_sanctions_check</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>collect_documents never after run_sanctions_check</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>collect_documents before verify_identity</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>collect_documents never after verify_identity</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>file_claim before assess_damage</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>file_claim never after assess_damage</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>file_claim before notify_customer</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>file_claim never after notify_customer</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>file_claim before verify_policy</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>file_claim never after verify_policy</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+<tr><td>run_sanctions_check before notify_applicant</td><td class='r'>50</td><td class='r'>100.0%</td></tr>
+</table></div>
+</div>

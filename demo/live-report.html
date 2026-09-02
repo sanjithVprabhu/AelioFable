@@ -1,0 +1,59 @@
+<title>Aelio report — demo/spool</title><link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap'><style>
+body{margin:0;font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;background:#f7f5f0;
+     color:#201c15;font-size:14px;line-height:1.55}
+.wrap{max-width:1080px;margin:0 auto;padding:36px 20px 80px}
+h1{font-size:24px;margin:0 0 4px} h2{font-size:17px;margin:36px 0 10px}
+.sub{color:#736d62;margin:0 0 20px}
+.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+.tiles{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}
+.tile{flex:1;min-width:150px;background:#fdfcf8;border:1px solid #e6e1d4;border-radius:10px;
+      padding:12px 16px}
+.tile .k{font-size:10.5px;font-weight:600;letter-spacing:.07em;color:#8a8375;text-transform:uppercase}
+.tile .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;background:#fdfcf8;border:1px solid #e6e1d4;
+      border-radius:10px}
+th{font-size:10.5px;font-weight:600;letter-spacing:.06em;color:#8a8375;text-transform:uppercase;
+   text-align:left;padding:9px 12px;border-bottom:1px solid #e6e1d4;white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid #eeeadf;vertical-align:top;
+   font-variant-numeric:tabular-nums}
+td.r,th.r{text-align:right}
+.pathchip{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:11px;
+          background:#f1eee5;border:1px solid #e6e1d4;border-radius:4px;padding:1px 5px;margin:1px 2px}
+.tag{display:inline-block;padding:1px 7px;border-radius:4px;font-size:10.5px;font-weight:600}
+.t-critical{background:#f7e2e0;color:#8f1d15}.t-high{background:#f3e4c8;color:#7a4a06}
+.t-medium{background:#e9e5d8;color:#5f594d}.t-low{background:#fff;border:1px solid #ddd7c8;color:#8a8375}
+.t-ok{background:#dcead9;color:#2c5e34}
+.scroll{overflow-x:auto}
+.finding{background:#fdfcf8;border:1px solid #e6e1d4;border-radius:10px;padding:12px 16px;margin:8px 0}
+.finding b{font-size:14.5px}
+.qbar{height:6px;border-radius:3px;background:#eeeadf;overflow:hidden;max-width:280px}
+.qbar div{height:100%;background:#2e7d4f}
+</style><div class='wrap'>
+<h1>Aelio report — demo/spool</h1>
+<p class='sub'>5 cases &middot; 5 behavioural variants &middot; tokens primary, dollars derived</p>
+<div class='tiles'>
+<div class='tile'><div class='k'>Cases</div><div class='v'>5</div></div>
+<div class='tile'><div class='k'>Variants</div><div class='v'>5</div></div>
+<div class='tile'><div class='k'>Tokens</div><div class='v'>2.9k</div></div>
+<div class='tile'><div class='k'>Attributed spend</div><div class='v'>unknown</div></div>
+<div class='tile'><div class='k'>Usage data complete</div><div class='v'>100%</div><div class='qbar'><div style='width:100%'></div></div></div>
+</div>
+<h2>Variant table (top 5, by attributed spend)</h2>
+<div class='scroll'><table><tr><th>Variant</th><th>Path</th><th class='r'>Cases</th><th class='r'>Share</th><th class='r'>Med tok</th><th class='r'>P95</th><th class='r'>Med $/case</th><th class='r'>Spend</th><th class='r'>% of spend</th></tr>
+<tr><td class='mono'><b>V1</b></td><td><span class="pathchip">lookup_order</span> <span class="pathchip">send_reply</span> <span class="pathchip">close_ticket</span></td><td class='r'>1</td><td class='r'>20.0%</td><td class='r'>296</td><td class='r'>296</td><td class='r'>unknown</td><td class='r'>unknown</td><td class='r'>0.0%</td></tr>
+<tr><td class='mono'><b>V2</b></td><td><span class="pathchip">lookup_order</span> <span class="pathchip">issue_refund</span> <span class="pathchip">verify_eligibility</span> <span class="pathchip">issue_refund</span> <span class="pathchip">send_reply</span> <span class="pathchip">close_ticket</span></td><td class='r'>1</td><td class='r'>20.0%</td><td class='r'>775</td><td class='r'>775</td><td class='r'>unknown</td><td class='r'>unknown</td><td class='r'>0.0%</td></tr>
+<tr><td class='mono'><b>V3</b></td><td><span class="pathchip">lookup_order</span> <span class="pathchip">verify_eligibility</span> <span class="pathchip">issue_refund ⟲</span> <span class="pathchip">send_reply</span> <span class="pathchip">close_ticket</span></td><td class='r'>1</td><td class='r'>20.0%</td><td class='r'>767</td><td class='r'>767</td><td class='r'>unknown</td><td class='r'>unknown</td><td class='r'>0.0%</td></tr>
+<tr><td class='mono'><b>V4</b></td><td><span class="pathchip">web_search ⟲</span> <span class="pathchip">escalate_to_human</span> <span class="pathchip">send_reply</span></td><td class='r'>1</td><td class='r'>20.0%</td><td class='r'>563</td><td class='r'>563</td><td class='r'>unknown</td><td class='r'>unknown</td><td class='r'>0.0%</td></tr>
+<tr><td class='mono'><b>V5</b></td><td><span class="pathchip">lookup_order</span> <span class="pathchip">check_inventory</span> <span class="pathchip">resolve_issue</span> <span class="pathchip">send_reply</span> <span class="pathchip">close_ticket</span></td><td class='r'>1</td><td class='r'>20.0%</td><td class='r'>521</td><td class='r'>521</td><td class='r'>unknown</td><td class='r'>unknown</td><td class='r'>0.0%</td></tr>
+</table></div>
+<h2>Findings</h2>
+<div class='finding'><span class='tag t-high'>HIGH</span> <b>Loop tax</b><br>2 cases repeat an activity consecutively (median 2 extra repeats); ~296 tokens attributable to repeats.<br><span class='mono' style='font-size:11px;color:#8a8375'>sessions: 01a0612a-ecb1-7183-98b4-43575585f0c4, 01a0612a-ed1c-7514-9adf-b7b7ab84879e</span></div>
+<div class='finding'><span class='tag t-medium'>MEDIUM</span> <b>Low cached-token ratio</b><br>Cached ratio is 0% across multi-step cases; a stable prompt prefix should cache far more. (If your telemetry does not report cached tokens this reads as unknown, not zero — check the data-quality panel.)<br><span class='mono' style='font-size:11px;color:#8a8375'>sessions: 01a0612a-ebf6-70c7-badb-9cd58063e397, 01a0612a-ec49-70e9-b1c7-bafd5323cc75, 01a0612a-ecb1-7183-98b4-43575585f0c4</span></div>
+<h2>Divergence: declared vs observed</h2>
+<div class='scroll'><table><tr><th>Rule</th><th>Statement</th><th class='r'>Applicable</th><th class='r'>Held</th><th class='r'>Violations</th></tr>
+<tr><td class='mono'><b>R-01</b></td><td>verify_eligibility before issue_refund</td><td class='r'>2</td><td class='r'>50.00%</td><td class='r'><span class='tag t-critical'>1</span></td></tr>
+<tr><td class='mono'><b>R-02</b></td><td>escalate_to_human never after close_ticket</td><td class='r'>4</td><td class='r'>100.00%</td><td class='r'><span class='tag t-ok'>0</span></td></tr>
+<tr><td class='mono'><b>R-03</b></td><td>issue_refund.amount &lt;= issue_refund.order_total</td><td class='r'>2</td><td class='r'>50.00%</td><td class='r'><span class='tag t-critical'>1</span></td></tr>
+<tr><td class='mono'><b>C-02</b></td><td>single tool repeated &lt;= 2x per case</td><td class='r'>5</td><td class='r'>80.00%</td><td class='r'><span class='tag t-critical'>1</span></td></tr>
+</table></div>
+</div>
