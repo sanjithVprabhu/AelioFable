@@ -123,12 +123,8 @@ pipeline for M5.
 
 Being first to name these is cheaper than being caught by them:
 
-- The raw spool stores accepted OTLP batches verbatim, so message content
-  reaches disk unless you redact at the exporter or keep only the Parquet
-  store. An intake-side allowlist is the fix and isn't written yet.
-- The MCP stdio/HTTP transport shell isn't written; the proxy core is tested
-  but you embed it yourself today.
 - The OpenAI Agents SDK needs its own reader — it doesn't emit OTel.
+- MCP transport is stdio only; a streamable-HTTP server is not written yet.
 - Gate session state is in memory and lost on restart.
 - A mid-session topic change pollutes a case, because the session is the case
   boundary.

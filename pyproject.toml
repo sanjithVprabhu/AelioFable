@@ -11,6 +11,7 @@ full = ["duckdb", "pm4py"]
 
 [project.scripts]
 aelio = "aelio.cli:main"
+aelio-gate = "aelio_gate.server:main"
 
 [build-system]
 requires = ["setuptools>=68"]

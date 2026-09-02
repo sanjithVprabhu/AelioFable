@@ -72,12 +72,24 @@ constraints:
     max_tool_repeats: 2
 ```
 
-`aelio_gate` applies the spec at dispatch time: before the model call, unearned
-tools are removed from the schema (the model never sees the option); after the
-model requests a call, value / freshness / cost rules are checked. A block
-returns a structured error the model can read and recover from — never a crash —
-and every decision is written back as an `aelio.gate.decision` span, so
-enforcement generates its own audit record.
+`aelio-gate` is an MCP server that sits between your harness and its tool
+server. Point the harness at it instead — one line of MCP config:
+
+```jsonc
+{ "mcpServers": {
+    "shop": {
+      "command": "aelio-gate",
+      "args": ["--spec", "rules.yaml", "--",
+               "python", "-m", "your_tool_server"]   // what you ran before
+    } } }
+```
+
+Before the model call, unearned tools are filtered out of `tools/list` — the
+model never sees the option. After it requests a `tools/call`, value, freshness
+and cost rules are checked, and a blocked call **never reaches your tool
+server**; the harness gets a structured error the model can read and recover
+from, never a crash. Every decision is written back as an
+`aelio.gate.decision` span, so enforcement generates its own audit record.
 
 ## What Aelio ingests
 
@@ -87,9 +99,20 @@ enforcement generates its own audit record.
   [--token SECRET]` accepts JSON and protobuf from any OTel collector or SDK
   exporter and spools batches for `aelio analyze spool`
 - ABM-format CSV event logs (`--abm-csv`)
-- Privacy: tool names, arguments and token counts only. No prompt or message
-  text, ever.
+- Privacy: tool names, arguments and token counts only. Prompt and completion
+  text, tool results and repeated tool schemas are **dropped at the intake,
+  before anything is written** — not merely ignored downstream. In a measured
+  run that was 83% of the bytes a default instrumentation sends. Pass
+  `--keep-content` if you want them.
 - Data quality is a feature: missing usage reports as `unknown`, never `0`.
+
+A store is a directory of Parquet parts, so a long-running ingest keeps
+appending without rewriting what is already there:
+
+```sh
+aelio store ./spool --out ./store --append   # run this on a timer
+aelio analyze ./store --dashboard console.html
+```
 
 ## The full demo — a real agent, observed then governed
 

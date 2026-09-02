@@ -80,9 +80,36 @@ def write_parquet(events: list[Event], path: str, compression: str = "zstd") -> 
     return path
 
 
+def append_parquet(events: list[Event], store_dir: str,
+                   compression: str = "zstd") -> str:
+    """Append a new part file to a store directory.
+
+    A store is a directory of Parquet parts, not one rewritten file, so an
+    `aelio ingest` loop can keep landing batches without touching what is
+    already written. Every reader treats the directory as one table.
+    """
+    import time
+    os.makedirs(store_dir, exist_ok=True)
+    name = f"part-{int(time.time() * 1000):013d}.parquet"
+    return write_parquet(events, os.path.join(store_dir, name), compression)
+
+
+def parts(path: str) -> list[str]:
+    """The Parquet files backing a store — one file, or a directory of parts."""
+    if os.path.isdir(path):
+        return sorted(os.path.join(path, f) for f in os.listdir(path)
+                      if f.endswith(".parquet"))
+    return [path]
+
+
 def read_parquet(path: str) -> list[Event]:
+    import pyarrow as pa
     import pyarrow.parquet as pq
-    table = pq.read_table(path)
+    files = parts(path)
+    if not files:
+        return []
+    table = (pa.concat_tables([pq.read_table(f) for f in files])
+             if len(files) > 1 else pq.read_table(files[0]))
     cols = {name: table.column(name).to_pylist() for name, _ in COLUMNS
             if name in table.column_names}
     n = table.num_rows
@@ -98,18 +125,24 @@ def read_parquet(path: str) -> list[Event]:
 def describe(path: str) -> dict:
     """Cheap summary read straight from Parquet metadata + one scan."""
     import pyarrow.parquet as pq
-    f = pq.ParquetFile(path)
-    table = f.read(columns=["case_id", "kind", "source"])
-    cases = set(table.column("case_id").to_pylist())
+    files = parts(path)
+    cases: set[str] = set()
     kinds: dict[str, int] = {}
     sources: dict[str, int] = {}
-    for k in table.column("kind").to_pylist():
-        kinds[k] = kinds.get(k, 0) + 1
-    for s in table.column("source").to_pylist():
-        sources[s or "unknown"] = sources.get(s or "unknown", 0) + 1
-    return {"path": path, "bytes": os.path.getsize(path),
-            "events": f.metadata.num_rows, "cases": len(cases),
-            "row_groups": f.metadata.num_row_groups,
+    rows = groups = size = 0
+    for fp in files:
+        f = pq.ParquetFile(fp)
+        rows += f.metadata.num_rows
+        groups += f.metadata.num_row_groups
+        size += os.path.getsize(fp)
+        table = f.read(columns=["case_id", "kind", "source"])
+        cases.update(table.column("case_id").to_pylist())
+        for k in table.column("kind").to_pylist():
+            kinds[k] = kinds.get(k, 0) + 1
+        for s in table.column("source").to_pylist():
+            sources[s or "unknown"] = sources.get(s or "unknown", 0) + 1
+    return {"path": path, "bytes": size, "parts": len(files),
+            "events": rows, "cases": len(cases), "row_groups": groups,
             "kinds": kinds, "sources": sources,
             "schema_version": SCHEMA_VERSION}
 
@@ -122,5 +155,6 @@ def duckdb_connect(path: str):
     """
     import duckdb
     con = duckdb.connect()
-    con.execute(f"CREATE VIEW events AS SELECT * FROM read_parquet('{path}')")
+    glob = os.path.join(path, "*.parquet") if os.path.isdir(path) else path
+    con.execute(f"CREATE VIEW events AS SELECT * FROM read_parquet('{glob}')")
     return con

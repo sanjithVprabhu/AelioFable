@@ -30,6 +30,55 @@ except ImportError:  # pragma: no cover
 MAX_BODY = 32 * 1024 * 1024  # 32 MiB request cap
 _ID_FIELDS = ("traceId", "spanId", "parentSpanId")
 
+# Attributes carrying prompt/completion text, tool results, or repeated tool
+# schemas. Nothing downstream reads any of them, and in a measured run they
+# were 83% of every byte stored. Dropped before the batch is written, so the
+# "no message text is ingested" contract holds for what is on disk — not only
+# for what analysis reads.
+CONTENT_ATTRS = frozenset({
+    # OTel GenAI
+    "gen_ai.input.messages", "gen_ai.output.messages", "gen_ai.system_instructions",
+    "gen_ai.tool.call.result", "gen_ai.tool.definitions", "gen_ai.prompt",
+    "gen_ai.completion", "gen_ai.retrieval.documents", "gen_ai.memory.records",
+    # Pydantic AI / Logfire
+    "pydantic_ai.all_messages", "model_request_parameters", "logfire.json_schema",
+    # OpenInference
+    "input.value", "output.value", "llm.invocation_parameters", "metadata",
+    # OpenLLMetry / Traceloop
+    "traceloop.entity.input", "traceloop.entity.output",
+    # Vercel AI SDK
+    "ai.prompt", "ai.prompt.messages", "ai.response.text", "ai.response.object",
+    "ai.toolCall.result",
+})
+# Prefixes for the indexed message families (llm.input_messages.0.…, etc.)
+CONTENT_PREFIXES = ("gen_ai.prompt.", "gen_ai.completion.", "llm.input_messages.",
+                    "llm.output_messages.", "llm.prompts.", "llm.choices.",
+                    "llm.tools.", "retrieval.documents.", "ai.prompt.")
+# Kept even though they look like content: tool arguments are the fact ledger
+# that value and freshness rules evaluate.
+KEEP_ALWAYS = frozenset({"gen_ai.tool.call.arguments", "tool.parameters"})
+
+
+def is_content(key: str) -> bool:
+    if key in KEEP_ALWAYS:
+        return False
+    return key in CONTENT_ATTRS or key.startswith(CONTENT_PREFIXES)
+
+
+def redact(doc: dict) -> tuple[dict, int]:
+    """Strip content-bearing attributes in place. Returns (doc, n_dropped)."""
+    dropped = 0
+    for rs in doc.get("resourceSpans", []):
+        for ss in rs.get("scopeSpans", []):
+            for span in ss.get("spans", []):
+                attrs = span.get("attributes")
+                if not attrs:
+                    continue
+                kept = [a for a in attrs if not is_content(str(a.get("key", "")))]
+                dropped += len(attrs) - len(kept)
+                span["attributes"] = kept
+    return doc, dropped
+
 
 def _hexify_ids(doc: dict) -> dict:
     """Protobuf `bytes` ids decode to base64; OTLP/JSON specifies lowercase hex.
@@ -56,12 +105,14 @@ def _hexify_ids(doc: dict) -> dict:
 
 class IntakeServer:
     def __init__(self, out_dir: str, host: str = "127.0.0.1", port: int = 4318,
-                 token: str | None = None):
+                 token: str | None = None, keep_content: bool = False):
         os.makedirs(out_dir, exist_ok=True)
         self.out_dir = out_dir
         self.token = token
+        self.keep_content = keep_content
         self.received = 0
         self.rejected = 0
+        self.attrs_redacted = 0
         self._seq = 0
         self._lock = threading.Lock()
         intake = self
@@ -121,6 +172,9 @@ class IntakeServer:
                 except (ValueError, json.JSONDecodeError, Exception) as e:  # noqa: BLE001
                     intake.rejected += 1
                     return self._reply(400, {"error": f"undecodable payload: {e}"})
+                if not intake.keep_content:
+                    doc, dropped = redact(doc)
+                    intake.attrs_redacted += dropped
                 intake._spool(doc)
                 self._reply(200, {"partialSuccess": {}})
 

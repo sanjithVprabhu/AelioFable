@@ -169,3 +169,46 @@ def test_protobuf_ids_normalised_to_hex(server):
     tid = spans[0]["traceId"]
     assert tid == expected, "protobuf trace id must normalise to the SDK's hex id"
     assert len(tid) == 32 and all(c in "0123456789abcdef" for c in tid)
+
+
+def test_content_is_redacted_before_it_reaches_disk(server):
+    """The contract is 'message text is never ingested'. That must be true of
+    what lands on disk, not only of what analysis reads."""
+    import glob
+    doc = json.load(open("testdata/frameworks/pydantic_ai_testmodel.json"))
+    assert _post(server.port, data=json.dumps(doc).encode())[0] == 200
+    on_disk = ""
+    for p in glob.glob(os.path.join(server.out_dir, "*.json")):
+        with open(p) as f:
+            on_disk += f.read()
+    for banned in ("gen_ai.input.messages", "gen_ai.output.messages",
+                   "pydantic_ai.all_messages", "gen_ai.tool.call.result",
+                   "model_request_parameters"):
+        assert banned not in on_disk, f"{banned} reached disk"
+    assert "gen_ai.tool.call.arguments" in on_disk, "tool args are the fact ledger"
+    assert server.attrs_redacted > 0
+
+
+def test_redaction_does_not_change_the_analysis(server, tmp_path):
+    from aelio.events import abstract as _abstract
+    from aelio.events import flatten as _flatten
+    doc = json.load(open("testdata/frameworks/pydantic_ai_testmodel.json"))
+    before = _abstract(_flatten([json.loads(json.dumps(doc))])[0])
+    _post(server.port, data=json.dumps(doc).encode())
+    after = _abstract(read_folder(server.out_dir).events)
+    assert [(c.case_id, c.path, c.tokens) for c in before] == \
+           [(c.case_id, c.path, c.tokens) for c in after]
+
+
+def test_keep_content_opt_out(tmp_path):
+    srv = IntakeServer(str(tmp_path), port=0, keep_content=True)
+    srv.serve_background()
+    try:
+        doc = json.load(open("testdata/frameworks/pydantic_ai_testmodel.json"))
+        assert _post(srv.port, data=json.dumps(doc).encode())[0] == 200
+        import glob
+        blob = "".join(open(p).read() for p in glob.glob(os.path.join(srv.out_dir, "*.json")))
+        assert "gen_ai.input.messages" in blob
+        assert srv.attrs_redacted == 0
+    finally:
+        srv.shutdown()

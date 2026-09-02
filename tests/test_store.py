@@ -103,3 +103,33 @@ def test_store_is_far_smaller_than_raw(tmp_path):
     path = str(tmp_path / "s.parquet")
     write_parquet(events, path)
     assert os.path.getsize(path) < raw * 0.25, "normalized store should be far smaller"
+
+
+def test_append_makes_a_multi_part_store(tmp_path):
+    from aelio.store import append_parquet, parts
+    store = str(tmp_path / "store")
+    total = 0
+    for seed in (41, 42, 43):
+        cases, _ = generate(60, seed=seed)
+        events, _ = flatten(to_otlp_docs(cases))
+        append_parquet(events, store)
+        total += len(events)
+    assert len(parts(store)) == 3
+    d = describe(store)
+    assert d["parts"] == 3 and d["events"] == total
+    assert len(read_parquet(store)) == total
+    # the whole directory reads as one table
+    con = duckdb_connect(store)
+    assert con.execute("SELECT count(*) FROM events").fetchone()[0] == total
+
+
+def test_append_does_not_rewrite_earlier_parts(tmp_path):
+    from aelio.store import append_parquet, parts
+    store = str(tmp_path / "s")
+    cases, _ = generate(20, seed=44)
+    events, _ = flatten(to_otlp_docs(cases))
+    append_parquet(events, store)
+    first = parts(store)[0]
+    before = (os.path.getsize(first), os.path.getmtime(first))
+    append_parquet(events, store)
+    assert (os.path.getsize(first), os.path.getmtime(first)) == before

@@ -27,7 +27,7 @@ def _cmd_generate(args) -> int:
 
 def _cmd_store(args) -> int:
     """Normalize a spool (any convention) into the unified Parquet store."""
-    from .store import describe, write_parquet
+    from .store import append_parquet, describe, write_parquet
     if args.abm_csv:
         events = load_abm_csv(args.source)
         skipped, raw_bytes = [], os.path.getsize(args.source)
@@ -39,9 +39,13 @@ def _cmd_store(args) -> int:
         events, skipped = res.events, res.files_skipped
         raw_bytes = sum(os.path.getsize(os.path.join(args.source, f))
                         for f in os.listdir(args.source) if f.endswith(".json"))
-    write_parquet(events, args.out)
+    if args.append:
+        append_parquet(events, args.out)
+    else:
+        write_parquet(events, args.out)
     d = describe(args.out)
-    print(f"{d['events']:,} events from {d['cases']:,} cases -> {args.out}")
+    part = f" ({d['parts']} parts)" if d.get("parts", 1) > 1 else ""
+    print(f"{d['events']:,} events from {d['cases']:,} cases -> {args.out}{part}")
     print("  sources: " + ", ".join(f"{k}={v:,}" for k, v in sorted(d["sources"].items())))
     print("  kinds:   " + ", ".join(f"{k}={v:,}" for k, v in sorted(d["kinds"].items())))
     if raw_bytes:
@@ -53,7 +57,9 @@ def _cmd_store(args) -> int:
 
 
 def _cmd_analyze(args) -> int:
-    if args.folder.endswith(".parquet"):
+    if args.folder.endswith(".parquet") or (
+            os.path.isdir(args.folder)
+            and any(f.endswith(".parquet") for f in os.listdir(args.folder))):
         from .store import read_parquet
         events = read_parquet(args.folder)
         quality = None
@@ -121,14 +127,17 @@ def _cmd_analyze(args) -> int:
 
 def _cmd_ingest(args) -> int:  # pragma: no cover - interactive loop; core is tested
     from .intake import IntakeServer
-    srv = IntakeServer(args.out, host=args.host, port=args.port, token=args.token)
+    srv = IntakeServer(args.out, host=args.host, port=args.port, token=args.token,
+                       keep_content=args.keep_content)
+    mode = "keeping message content" if args.keep_content else "redacting message content"
     print(f"aelio intake listening on http://{args.host}:{srv.port}/v1/traces -> {args.out}\n"
-          "point your OTel collector's otlphttp exporter (or SDK) here; Ctrl-C to stop")
+          f"{mode}; point your OTel collector's otlphttp exporter (or SDK) here; Ctrl-C to stop")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         srv.shutdown()
-        print(f"\nstopped. received {srv.received} batches, rejected {srv.rejected}")
+        print(f"\nstopped. received {srv.received} batches, rejected {srv.rejected}, "
+              f"redacted {srv.attrs_redacted:,} content attributes")
     return 0
 
 
@@ -160,6 +169,8 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument("source", help="spool folder, or an ABM CSV with --abm-csv")
     st.add_argument("--out", required=True, help="write the .parquet store here")
     st.add_argument("--abm-csv", action="store_true")
+    st.add_argument("--append", action="store_true",
+                    help="append a part to a store DIRECTORY instead of writing one file")
     st.set_defaults(fn=_cmd_store)
 
     i = sub.add_parser("ingest", help="run a live OTLP/HTTP intake endpoint")
@@ -167,6 +178,8 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--host", default="127.0.0.1")
     i.add_argument("--port", type=int, default=4318)
     i.add_argument("--token", help="require this bearer token on POSTs")
+    i.add_argument("--keep-content", action="store_true",
+                   help="store prompt/completion text verbatim (off by default)")
     i.set_defaults(fn=_cmd_ingest)
 
     args = p.parse_args(argv)
