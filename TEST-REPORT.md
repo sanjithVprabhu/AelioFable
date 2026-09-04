@@ -4,8 +4,35 @@
 
 ## Result
 
-**149 passed, 0 failed, 0 flaky.** Coverage on the newest modules: `ir.py`
-99%, `intake.py` 94%, `events.py` 86%.
+**160 passed, 0 failed, 0 skipped, 0 flaky.** Overall line coverage **94%**.
+
+### Verification pass (4 Sep 2026)
+
+Beyond running the suite, the following were checked explicitly, because a
+green run on its own hides several classes of problem:
+
+| Check | Method | Result |
+|---|---|---|
+| Hidden skips | `-rs` skip report | **0 skipped** — nothing silently unrun |
+| Test-order coupling | IR files forward, reversed, and each in isolation | identical, despite `register_operators` mutating a module-level map |
+| Flakiness | 3 consecutive full runs | 149/149 each time |
+| Cross-process fingerprint stability | same case hashed in 3 separate interpreters | byte-identical — blake2b holds, and Python's salted `hash()` is nowhere in the persisted path |
+| Packaging | wheel built, installed to a clean target, run from an unrelated cwd | 23 modules present, both console scripts declared, `generate → store → analyze` all worked |
+| MCP gate, live | packaged `aelio_gate.server` driven over real stdio | unearned tool withheld, refund blocked on R-01, allowed after verification |
+| Debug leftovers | grep for `print`/`breakpoint`/`TODO` in library code | one intentional stderr error message |
+
+**The pass found a real gap.** Coverage reported on modules it had *imported*,
+and three were absent from the report entirely — meaning zero exercise:
+`dashboard.py` (468 lines), `graph.py` (141 lines) and `server.py`. The console
+and process map — the product's visible surface — had **no tests at all**.
+Eleven were added (`test_dashboard.py`), taking those modules to 99% and 98%.
+`server.py` remains unmeasured but is not untested: `test_mcp_server.py` drives
+it as a subprocess, which `coverage` cannot instrument.
+
+One of the new tests is a safety property rather than a correctness one: tool
+names arrive from customer traces and are rendered into HTML, so
+`test_hostile_tool_names_are_escaped` was **mutation-verified** by removing one
+`escape()` call and confirming the test failed.
 
 ### The IR layer — and proof its regression tests work
 
