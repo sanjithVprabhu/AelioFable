@@ -6,6 +6,8 @@ is wrong, not that a test is fussy.
 import ir_scenarios as S
 import pytest
 
+from aelio.events import Event
+
 from aelio.ir import (PROMPT, UNKNOWN_ORIGIN, build_graph, coverage,
                       find_parallelizable, find_redundant, is_linkable,
                       operator_for, register_operators, value_hash)
@@ -98,9 +100,13 @@ def test_redundant_call_detected():
     assert obs[0].ops == (1, 3) or len(obs[0].ops) == 2
 
 
-def test_independent_operations_are_parallelizable():
+def test_operations_separated_by_a_model_call_are_not_parallelizable():
+    """This test previously asserted the *bug*: the two tools share no values,
+    so a data-only analysis called them independent. But a model call sits
+    between them, which means the agent saw the first result before choosing
+    the second. See the fan-out test below for the genuine case."""
     obs = find_parallelizable(g(S.independent_operations()))
-    assert any(o.kind == "parallelizable" for o in obs)
+    assert obs == [], "a model call between them is a real dependency"
 
 
 def test_dependent_operations_are_not_parallelizable():
@@ -170,3 +176,82 @@ def test_every_scenario_builds_without_error(name):
         graph = g(events)
         assert graph.shape and graph.flow and graph.domain and graph.schema
         assert graph.ops
+
+
+# ------------------------------------------------- control dependencies
+
+def test_model_call_between_two_tools_creates_a_dependency():
+    """The agent only decided to call B because an LLM read A's result. That
+    forbids reordering as firmly as a data dependency, and data flow alone
+    cannot see it."""
+    evs = S.case("ctrl", [
+        ("execute_tool", "fetch_weather", {"city": "bengaluru"}, {"c": 27}),
+        ("execute_tool", "fetch_traffic", {"road": "outer-ring-road"}, {"m": 42}),
+    ], provider="p")
+    x = g(evs)
+    b = [o for o in x.ops if o.tool_name == "fetch_traffic"][0]
+    a = [o for o in x.ops if o.tool_name == "fetch_weather"][0]
+    assert a.index in b.control_pred, "B must depend on A through the model"
+    assert find_parallelizable(x) == [], "an LLM between them forbids it"
+
+
+def test_tools_with_no_model_call_between_them_are_parallelizable():
+    """A genuine fan-out: two tools dispatched without the model deciding in
+    between, sharing no values."""
+    evs = [Event("fan", "agent_start", "agent_start", 1000),
+           Event("fan", "call_llm", "call_llm", 2000, in_tokens=400,
+                 out_tokens=50, model="m", provider="p"),
+           Event("fan", "execute_tool", "fetch_weather", 3000,
+                 args='{"city": "bengaluru"}'),
+           Event("fan", "execute_tool", "fetch_traffic", 4000,
+                 args='{"road": "outer-ring-road"}'),
+           Event("fan", "agent_finish", "agent_finish", 5000)]
+    x = g(evs)
+    obs = find_parallelizable(x)
+    assert obs and obs[0].kind == "parallelizable"
+    assert "control" in obs[0].detail
+
+
+def test_data_dependency_still_forbids_parallelism_without_a_model_call():
+    evs = [Event("dep", "agent_start", "agent_start", 1000),
+           Event("dep", "execute_tool", "lookup_order", 2000,
+                 args='{"customer": "acme-corporation"}'),
+           Event("dep", "execute_tool", "issue_refund", 3000,
+                 args='{"order_id": 774421}'),
+           Event("dep", "agent_finish", "agent_finish", 4000)]
+    evs[1].result = '{"order_id": 774421}'
+    x = g(evs)
+    assert x.data_edges and find_parallelizable(x) == []
+
+
+# ------------------------------------------------- the wider operation set
+
+def test_retrieval_and_memory_reach_the_path():
+    from aelio.events import flatten as _flatten
+
+    def span(sid, op, i, extra=None):
+        attrs = [{"key": "gen_ai.operation.name", "value": {"stringValue": op}}]
+        attrs += extra or []
+        return {"traceId": "e" * 32, "spanId": f"{i:016d}", "name": f"{op} x",
+                "startTimeUnixNano": str(i * 10**9),
+                "endTimeUnixNano": str(i * 10**9), "attributes": attrs}
+
+    doc = {"resourceSpans": [{"scopeSpans": [{"spans": [
+        span("s", "invoke_agent", 1, [{"key": "session.id",
+                                       "value": {"stringValue": "rag1"}}]),
+        span("s", "retrieval", 2, [{"key": "gen_ai.data_source.id",
+                                    "value": {"stringValue": "policies"}}]),
+        span("s", "search_memory", 3, [{"key": "gen_ai.memory.store.id",
+                                        "value": {"stringValue": "profile"}}]),
+        span("s", "embeddings", 4),
+        span("s", "execute_tool", 5, [{"key": "gen_ai.tool.name",
+                                       "value": {"stringValue": "issue_refund"}}]),
+    ]}]}]}
+    events, quality = _flatten([doc])
+    assert quality.unmapped_spans == 0, "no GenAI operation should be dropped"
+    assert quality.rich_spans == 3
+    x = build_graph("rag1", events)
+    assert "RETRIEVE:POLICIES" in x.path, "retrieval is a decision, and the "\
+        "source distinguishes two retrievals against different corpora"
+    assert "MEMORY_READ:PROFILE" in x.path, "memory reads are behaviour"
+    assert all("EMBED" not in n for n in x.path), "embeddings are a substep"

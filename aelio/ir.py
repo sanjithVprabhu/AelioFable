@@ -77,6 +77,17 @@ def register_operators(mapping: dict[str, str]) -> None:
     OPERATOR_MAP.update({k.lower(): v.upper() for k, v in mapping.items()})
 
 
+def source_operator(activity: str | None) -> str:
+    """Operator for a non-tool operation, from the qualified activity name.
+
+    `retrieval:policies` -> `POLICIES`, so two retrievals against different
+    sources are different behaviours rather than one anonymous `RETRIEVE`.
+    """
+    if not activity or ":" not in activity:
+        return ""
+    return activity.split(":", 1)[1].upper()
+
+
 def operator_for(tool_name: str | None) -> str:
     """Semantic class of a tool. Unmapped names degrade to the upper-cased
     tool name, so the IR never fails on an unknown tool."""
@@ -200,6 +211,9 @@ class Operation:
     inputs: list[ValueRef] = field(default_factory=list)
     outputs: list[ValueRef] = field(default_factory=list)
     data_pred: list[tuple[int, str]] = field(default_factory=list)
+    #: operations this one depends on *through the model* — the agent saw
+    #: their results before it decided to take this step
+    control_pred: list[int] = field(default_factory=list)
     repeats: int = 0
     collapsed: bool = False       # folded into an earlier op of the same run
     in_tokens: int | None = None
@@ -357,6 +371,36 @@ def _resolve_dataflow(ops: list[Operation]) -> dict[str, str]:
     return bindings
 
 
+def _resolve_control_flow(ops: list[Operation]) -> None:
+    """Dependencies that run *through the model*, which data flow cannot see.
+
+    `lookup_order` then `check_shipping` share no values, so a data-only
+    analysis calls them independent. But the agent only decided to call
+    shipping because an LLM read the lookup's result — that is a real
+    dependency, and it forbids reordering just as firmly.
+
+    The rule: **an LLM call between A and B makes B depend on A**, because the
+    model saw A's result before choosing B. Two operations with no model call
+    between them (a fan-out, or a deterministic sequence) are genuinely
+    independent.
+
+    This is deliberately conservative. Claiming two steps are parallelizable
+    when they are not is the expensive error; missing one is merely a lost
+    suggestion.
+    """
+    seen_since_llm: list[int] = []
+    established: list[int] = []
+    for op in ops:
+        if op.opcode == LLM_CALL:
+            # everything observed so far is now visible to the model
+            established.extend(seen_since_llm)
+            seen_since_llm = []
+            continue
+        if op.path_bearing:
+            op.control_pred = list(established)
+            seen_since_llm.append(op.index)
+
+
 def _refs(blob: str | None) -> list[ValueRef]:
     refs: list[ValueRef] = []
     for key, canon in flatten_scalars(parse_json(blob)):
@@ -378,7 +422,8 @@ def build_graph(case_id: str, events: list[Event]) -> ExecutionGraph:
         opcode = opcode_for(e.kind)
         op = Operation(
             index=len(ops), opcode=opcode,
-            operator=operator_for(e.activity) if opcode == TOOL_CALL else "",
+            operator=(operator_for(e.activity) if opcode == TOOL_CALL
+                      else source_operator(e.activity)),
             tool_name=e.activity if opcode == TOOL_CALL else None,
             provider=e.provider, model=e.model,
             in_tokens=e.in_tokens, out_tokens=e.out_tokens,
@@ -398,6 +443,7 @@ def build_graph(case_id: str, events: list[Event]) -> ExecutionGraph:
     _mark_loops(ops)
     _apply_linkability(ops)
     bindings = _resolve_dataflow(ops)
+    _resolve_control_flow(ops)
 
     live = [o for o in ops if o.path_bearing and not o.collapsed]
     nodes = [o.node for o in live]
@@ -447,24 +493,35 @@ def find_redundant(g: ExecutionGraph) -> list[Observation]:
     return out
 
 
-def find_parallelizable(g: ExecutionGraph) -> list[Observation]:
-    """Adjacent path-bearing ops with no data dependency between them, direct
-    or transitive — safe to run concurrently."""
+def dependencies(g: ExecutionGraph) -> dict[int, set[int]]:
+    """Transitive closure over BOTH dependency kinds — data and control."""
     reach: dict[int, set[int]] = {}
     for op in g.ops:
         s: set[int] = set()
-        for p, _ in op.data_pred:
+        for p in [p for p, _ in op.data_pred] + op.control_pred:
             s.add(p)
             s |= reach.get(p, set())
         reach[op.index] = s
-    path_ops = [o for o in g.ops if o.path_bearing]
+    return reach
+
+
+def find_parallelizable(g: ExecutionGraph) -> list[Observation]:
+    """Adjacent path-bearing ops that depend on each other by neither data nor
+    control — genuinely safe to run concurrently.
+
+    Ignoring control dependencies produced 434 candidates on 120 real cases,
+    nearly all wrong: every pair separated by a model call looked independent
+    because they shared no values.
+    """
+    reach = dependencies(g)
+    path_ops = [o for o in g.ops if o.path_bearing and not o.collapsed]
     out: list[Observation] = []
     for a, b in zip(path_ops, path_ops[1:]):
         if a.index not in reach.get(b.index, set()) and \
                 b.index not in reach.get(a.index, set()):
             out.append(Observation(
                 "parallelizable", g.case_id, (a.index, b.index),
-                f"{a.node} and {b.node} have no data dependency"))
+                f"{a.node} and {b.node} share no data or control dependency"))
     return out
 
 

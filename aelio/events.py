@@ -72,6 +72,7 @@ class Quality:
     llm_spans_with_usage: int = 0
     tool_spans: int = 0
     gate_spans: int = 0
+    rich_spans: int = 0          # retrieval, memory, plan, handoff, workflow
     unmapped_spans: int = 0
     orphan_spans: int = 0
 
@@ -121,6 +122,25 @@ def convention(span: dict) -> str:
     if any(str(a.get("key", "")).startswith("gen_ai.") for a in span.get("attributes", [])):
         return "otel_genai"
     return "unknown"
+
+
+#: GenAI operations beyond the core four. Each becomes an event in its own
+#: right; whether it enters the behavioural path is decided in `aelio.ir`
+#: (PATH_BEARING), not here.
+_RICH_OPS = frozenset({
+    "retrieval", "embeddings", "plan", "create_agent", "invoke_workflow",
+    "transfer_to_agent", "search_memory", "create_memory", "update_memory",
+    "upsert_memory", "delete_memory", "create_memory_store",
+    "delete_memory_store",
+})
+
+
+def _rich_activity(span: dict, op: str) -> str:
+    """A name for the activity, so two retrievals against different sources are
+    distinguishable rather than collapsing into one anonymous step."""
+    src = attr_value(span, "gen_ai.data_source.id", "gen_ai.memory.store.id",
+                     "gen_ai.agent.name")
+    return f"{op}:{src}" if src else op
 
 
 def _operation(span: dict) -> str | None:
@@ -232,6 +252,20 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
                                 verdict=str(attr_value(s, "aelio.gate.verdict") or ""),
                                 rule=(str(attr_value(s, "aelio.gate.rule") or "") or None),
                                 message=(str(attr_value(s, "aelio.gate.message") or "") or None),
+                                **prov))
+        elif op in _RICH_OPS:
+            # The GenAI enum defines eighteen operations; handling four meant a
+            # RAG agent's retrieval steps and every memory read were silently
+            # dropped, so two cases that retrieved completely different things
+            # looked identical — and the quality panel showed a high unmapped
+            # count on exactly those agents.
+            q.rich_spans += 1
+            activity = _rich_activity(s, op)
+            events.append(Event(case, op, activity, start,
+                                args=attr_value(s, "gen_ai.tool.call.arguments",
+                                                "gen_ai.retrieval.query.text",
+                                                "gen_ai.memory.query.text",
+                                                "tool.parameters", "input.value"),
                                 **prov))
         else:
             q.unmapped_spans += 1

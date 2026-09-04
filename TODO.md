@@ -120,22 +120,31 @@ failure rates per activity.
 
 ---
 
-## P0b — the IR's next correctness gap: control dependencies
+## ✅ DONE — control dependencies (was P0b)
 
-`find_parallelizable` reports 434 pairs on 120 real shop cases. Most are
-wrong, and the reason is precise: it only knows **data** dependencies.
+`find_parallelizable` reported 434 pairs on 120 real cases, nearly all wrong,
+because it only knew **data** dependencies. A model call between two tools
+means the agent saw the first result before choosing the second — a control
+dependency, and it forbids reordering just as firmly.
 
-`lookup_order` then `check_shipping` share no values, so they look independent.
-But the agent only *decided* to call `check_shipping` because an LLM read
-`lookup_order`'s result. That is a **control dependency through the model**,
-and it forbids parallelization just as firmly as a data dependency.
+Implemented as `_resolve_control_flow`: everything observed before a model call
+becomes visible to it, so every later path-bearing operation depends on it.
+Deliberately conservative — claiming two steps are parallelizable when they are
+not is the expensive error.
 
-The rule to add: if operation B follows an `LLM_CALL` that consumed the output
-of operation A, then B control-depends on A. Since `LLM_CALL` data edges are
-already recorded, this is derivable — it just isn't derived yet.
+Result on the same 120 cases: **434 → 0 findings, 1,137 control edges**. Zero
+is correct here: the shop agent decides every step through the model, so
+nothing is parallelizable. Verified non-vacuous against a genuine fan-out,
+where it still fires.
 
-Until it is, `parallelizable` is a candidate list for a human, not a finding.
-Label it that way in any UI rather than overstating it.
+## ✅ DONE — the remaining GenAI operations (was P0 #1)
+
+`retrieval`, `embeddings`, `plan`, memory operations, handoffs and workflows
+now become events instead of being counted as unmapped and dropped. Path
+membership follows `PATH_BEARING` in `aelio.ir`, and non-tool operations take
+their operator from the data source: `retrieval:policies` becomes
+`RETRIEVE:POLICIES`, so two retrievals against different corpora are different
+behaviours rather than one anonymous step.
 
 ---
 
