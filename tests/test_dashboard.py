@@ -152,3 +152,29 @@ def test_session_list_prioritises_the_interesting_cases(pipeline):
     first_panel = html.split("class='slist'", 1)[1][:4000]
     assert any(cid[:18] in first_panel for cid in violating), \
         "a violating session must be near the top of the list"
+
+
+def test_console_marks_sampled_data_as_estimates():
+    """An operator must be able to tell a count from an estimate."""
+    spans, _ = generate(40, seed=88)
+    events, quality = flatten(to_otlp_docs(spans))
+    for e in events:
+        e.weight = 10.0
+        quality.sampling.observe(10.0)
+    cases = abstract(events)
+    for c in cases:
+        c.weight = 10.0
+    rows = variant_table(cases)
+    html = render_dashboard(cases, rows, find_all(cases, rows), quality, None)
+    assert "sampled" in html, "sampling must be visible, not silent"
+    assert "of traffic retained" in html
+    assert " of ~" in html, "observed rows and population estimate both shown"
+
+
+def test_console_flags_truncated_spans():
+    spans, _ = generate(20, seed=89)
+    events, quality = flatten(to_otlp_docs(spans))
+    quality.truncated_spans, quality.dropped_fields = 3, 17
+    cases = abstract(events)
+    html = render_dashboard(cases, variant_table(cases), [], quality, None)
+    assert "truncated" in html and "17" in html

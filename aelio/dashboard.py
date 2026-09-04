@@ -196,6 +196,15 @@ def _path(path) -> str:
     return "".join(out)
 
 
+def _cases(r) -> str:
+    """Observed rows, and the population estimate when sampling makes them
+    differ — showing only one of the two would be a lie either way."""
+    if abs(r.weight - r.n) < 0.5:
+        return f"{r.n:,}"
+    return (f"{r.n:,}<span class='muted' style='font-size:11px'> of ~"
+            f"{r.weight:,.0f}</span>")
+
+
 def _tile(k, v, s=""):
     return (f'<div class="tile"><div class="k">{k}</div><div class="v">{v}</div>'
             f'<div class="s">{s}</div></div>')
@@ -246,12 +255,20 @@ def render_dashboard(cases: list[Case], rows: list[VariantRow], findings: list[F
                  f"<span class='c'>{count}</span></button>")
     if quality and quality.usage_complete_ratio is not None:
         pct = quality.usage_complete_ratio
+        extra = ""
+        samp = getattr(quality, "sampling", None)
+        if samp is not None and samp.is_sampled:
+            extra += (f"<br><b style='color:#e8b04b'>sampled</b> &middot; "
+                      f"{escape(samp.describe())}")
+        if getattr(quality, "truncated_spans", 0):
+            extra += (f"<br><b style='color:#e8b04b'>{quality.truncated_spans:,} "
+                      f"truncated</b> spans dropped {quality.dropped_fields:,} fields")
         h.append("<div class='railfoot'><div style='font:600 10.5px/1.4 IBM Plex Mono,monospace;"
                  "letter-spacing:.09em'>DATA QUALITY</div>"
                  f"<div class='qbar'><div style='width:{pct:.0%}'></div></div>"
                  f"{pct:.0%} of LLM spans carry complete usage<br>"
                  f"<span class='mono' style='font-size:11px'>{quality.spans_total:,} spans "
-                 f"&middot; {quality.unmapped_spans:,} unmapped</span></div>")
+                 f"&middot; {quality.unmapped_spans:,} unmapped</span>{extra}</div>")
     h.append("</nav>")
 
     h.append("<div class='main'><div class='top'><h1 id='title'>Overview</h1>")
@@ -324,7 +341,7 @@ def render_dashboard(cases: list[Case], rows: list[VariantRow], findings: list[F
         loop = ' <span class="tag t-warn">LOOP</span>' if any(
             a.endswith(LOOP_MARK) for a in r.path) else ""
         h.append(f"<tr><td class='mono'><b>{r.variant_id}</b>{loop}</td><td>{_path(r.path)}</td>"
-                 f"<td class='r num'>{r.n:,}</td><td class='r num'>{r.share:.1%}</td>"
+                 f"<td class='r num'>{_cases(r)}</td><td class='r num'>{r.share:.1%}</td>"
                  f"<td class='r num'>{_tok(r.med_tokens)}</td><td class='r num'>{_tok(r.p95_tokens)}</td>"
                  f"<td class='r num'>{_usd(r.med_cost)}</td>"
                  f"<td class='r num'>{_usd(r.spend, r.spend_known)}</td>"

@@ -11,6 +11,7 @@ import statistics
 from dataclasses import dataclass, field
 
 from .pricing import step_cost
+from .sampling import SamplingState, adjusted_count
 
 LOOP_MARK = " ⟲"  # appended to an activity when consecutive repeats collapse
 GATE_SPAN = "aelio.gate.decision"
@@ -63,6 +64,11 @@ class Event:
     #: [(key, value_hash)] of the tool result — hashed at intake before the
     #: raw result is redacted, so data flow survives without storing content
     result_hashes: list | None = None
+    #: population members this retained event represents (1.0 when unsampled).
+    #: See aelio.sampling — counting rows under sampling makes every frequency
+    #: claim wrong, and error-biased tail policies make it wrong in the worst
+    #: possible direction.
+    weight: float = 1.0
 
 
 @dataclass
@@ -73,6 +79,12 @@ class Quality:
     tool_spans: int = 0
     gate_spans: int = 0
     rich_spans: int = 0          # retrieval, memory, plan, handoff, workflow
+    #: SDK span limits default to 128 attributes/events/links; exceeding them
+    #: drops data silently. A non-zero count means the span is incomplete and
+    #: anything concluded from it is suspect.
+    truncated_spans: int = 0
+    dropped_fields: int = 0
+    sampling: SamplingState = field(default_factory=SamplingState)
     unmapped_spans: int = 0
     orphan_spans: int = 0
 
@@ -186,7 +198,16 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
     for s in spans:
         tid = s.get("traceId", "?")
         prov = {"source": convention(s), "trace_id": tid or None,
-                "span_id": s.get("spanId") or None}
+                "span_id": s.get("spanId") or None,
+                "weight": q.sampling.observe(
+                    adjusted_count(s.get("traceState") or s.get("trace_state")))}
+        _dropped = sum(int(s.get(k) or 0) for k in
+                       ("droppedAttributesCount", "dropped_attributes_count",
+                        "droppedEventsCount", "dropped_events_count",
+                        "droppedLinksCount", "dropped_links_count"))
+        if _dropped:
+            q.truncated_spans += 1
+            q.dropped_fields += _dropped
         case = trace_session.get(tid)
         if case is None:
             q.orphan_spans += 1
@@ -286,6 +307,7 @@ class Case:
     llm_token_series: list[int] = field(default_factory=list)
     repeats: int = 0               # extra consecutive repeats collapsed away
     outcome: str | None = None
+    weight: float = 1.0
     events: list[Event] = field(default_factory=list)
 
     @property
@@ -310,6 +332,9 @@ def abstract(events: list[Event]) -> list[Case]:
         raw: list[str] = []
         c = Case(cid, (), ())
         c.events = evs
+        # every span in a trace shares one sampling decision, so the case's
+        # weight is the weight of its events, not their sum
+        c.weight = max((e.weight for e in evs), default=1.0)
         for e in evs:
             if e.kind == "call_llm":
                 c.llm_steps += 1

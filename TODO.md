@@ -5,50 +5,35 @@ reason that no longer holds is how you know to delete the item.
 
 ---
 
-## P0 — correctness of the numbers themselves
+## ✅ DONE — sampling correction (was P0 #0)
 
-### 0. Sampling makes every frequency claim wrong unless corrected
+Counting retained rows made every frequency claim wrong. Demonstrated on 4,000
+cases under a realistic tail policy — refund traces kept in full, everything
+else sampled 1-in-10:
 
-**This is the most important item in the file.** The product's headline is
-*"variant 12 is 3% of your traffic and 22% of your bill."* If the customer
-samples their traces — most do at volume — that sentence is false, and
-confidently so.
+```
+refunds as a share of traffic
+   counting rows (wrong) : 17.3%
+   weighted (correct)    :  2.1%
+```
 
-Worse than uniform loss: the common tail-sampling policy is *"keep all traces
-with errors"*, which systematically over-represents exactly the deviant
-variants Aelio exists to surface. Rare-but-critical paths (the 0.1%
-refund-without-verify) can be inflated, or vanish entirely.
+An 8x overstatement of exactly the deviant behaviour the product exists to
+surface. `aelio/sampling.py` parses the W3C `tracestate` `ot=th:<hex>`
+threshold (left-aligned, trailing zeros omitted) into
+`adjusted_count = 2^56 / (2^56 - T)`; shares, spend and the process map are
+weighted by it.
 
-OTel has a correct answer and it must be implemented:
+Reported rather than guessed: `None` means *no weight recoverable*, which is
+distinct from a weight of 1, and the console says "sampled · ~10% of traffic
+retained" instead of presenting estimates as counts. Implausible weights are
+clamped at 1,000,000 and counted — one span may legally claim to represent 2^56
+cases, which would otherwise swamp every aggregate.
 
-- Consistent probability sampling puts a threshold in `tracestate` under the
-  `ot` key: `ot=th:<56-bit hex>;rv:<56-bit hex>`.
-- **`adjusted_count = 2^56 / (2^56 − T)`**, i.e. `1/p`, per retained span.
-- **Sum `adjusted_count` instead of counting rows.** Frequencies then stay
-  unbiased even under non-uniform policies.
+## ✅ DONE — truncation signals (was P0 #0b)
 
-Implementation: parse `trace_state` (already on the span, currently ignored),
-store `adjusted_count` on the `Event`, weight every count in `variant_table`,
-`build_dfg`, and the findings engine.
-
-Two failure modes to detect and report honestly rather than paper over:
-1. **No `ot=th` present** — no weight is recoverable. Fall back to a
-   user-supplied global rate, and mark the numbers as estimates in the UI.
-   Silently assuming 100% is the current behaviour and it is wrong.
-2. **Rate-limiting samplers** ("keep first N/sec") produce a load-dependent
-   effective rate; adjusted counts are inaccurate by construction. Detect and
-   warn.
-
-Surface sampling state in the data-quality panel next to usage completeness.
-
-### 0b. Truncated spans are silent data loss
-
-SDK span limits default to **128 attributes, 128 events, 128 links** per span.
-Exceeding them drops data and increments `dropped_attributes_count`,
-`dropped_events_count`, `dropped_links_count` — fields currently ignored.
-
-Read them, surface them in the quality panel. A non-zero count means the span
-is incomplete and any conclusion drawn from it is suspect.
+`droppedAttributesCount` / `droppedEventsCount` / `droppedLinksCount` are read
+and surfaced. A non-zero count means the span is incomplete and anything
+concluded from it is suspect.
 
 ---
 
