@@ -1,6 +1,6 @@
 # Aelio — Test Report
 
-**2 September 2026 · aelio 0.1.0 · Python 3.10.12 · pytest 9.0.3 · ruff clean**
+**4 September 2026 · aelio 0.1.0 · Python 3.10.12 · pytest 9.0.3 · ruff clean**
 
 ## Result
 
@@ -54,10 +54,14 @@ in the fingerprint. **13 cases carry a collapsed loop**, which is bug 1 fixed
 and visible on real data rather than only in fixtures. And **206 unknown-origin
 inputs** is the blind-spot metric doing its job: values the agent used that no
 observed operation produced. That is honest measurement of what the traces
-cannot see, not a failure. Line coverage **95%** over
-`aelio/` + `aelio_gate/`; the enforcement gate and proxy are at **100%**.
-Every milestone gate from `aelio-build-plan.md` that is expressible as code is
-an executable, passing assertion.
+cannot see, not a failure.
+
+---
+
+Line coverage **94%** over `aelio/` + `aelio_gate/`; the enforcement gate and
+proxy are at **100%**, the IR at **99%**. Every milestone gate from
+`aelio-build-plan.md` that is expressible as code is an executable, passing
+assertion.
 
 | Module | Coverage | | Module | Coverage |
 |---|---|---|---|---|
