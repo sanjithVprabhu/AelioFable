@@ -44,14 +44,23 @@ COLUMNS: tuple[tuple[str, str], ...] = (
     ("source", "string"),         # provenance: which convention it came from
     ("trace_id", "string"),
     ("span_id", "string"),
+    ("ts_end", "int64"),          # span end; 0 = the source gave no duration
+    ("version", "string"),        # service.version
+    ("env", "string"),            # deployment.environment
+    ("prompt_version", "string"),  # aelio.prompt_version
+    ("tenant", "string"),         # tenant.id
+    ("user", "string"),           # enduser.id / user.id
+    ("channel", "string"),
+    ("latency_us", "double"),   # gate decision cost
 )
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 4
 _EVENT_FIELDS = {f.name for f in dataclass_fields(Event)}
 
 
 def _arrow_schema():
     import pyarrow as pa
-    types = {"string": pa.string(), "int32": pa.int32(), "int64": pa.int64()}
+    types = {"string": pa.string(), "int32": pa.int32(), "int64": pa.int64(),
+             "double": pa.float64()}
     return pa.schema([pa.field(n, types[t]) for n, t in COLUMNS],
                      metadata={b"aelio.schema_version": str(SCHEMA_VERSION).encode()})
 

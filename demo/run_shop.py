@@ -117,9 +117,13 @@ def analyze(spool: str, title: str, subtitle: str, out_html: str):
     rows = variant_table(cases, sort="spend")
     findings = find_all(cases, rows)
     div = diverge(load_spec_file(SPEC), cases)
-    subprocess.run([sys.executable, "-m", "aelio.cli", "analyze", spool,
-                    "--spec", SPEC, "--dashboard", out_html,
-                    "--title", title, "--subtitle", subtitle, "--top", "20"], check=True)
+    cmd = [sys.executable, "-m", "aelio.cli", "analyze", spool,
+           "--spec", SPEC, "--dashboard", out_html,
+           "--title", title, "--subtitle", subtitle, "--top", "20"]
+    targets = os.path.join("demo", "targets.json")
+    if os.path.exists(targets):
+        cmd += ["--targets", targets]
+    subprocess.run(cmd, check=True)
     return res, cases, rows, findings, div
 
 

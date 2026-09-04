@@ -1,0 +1,9 @@
+{
+  "targets": {
+    "cost_per_resolved": 0.09,
+    "wasted_share": 0.10,
+    "silent_failure_rate": 0.05,
+    "adherence": 0.95,
+    "t_resolution_p95": 0.03
+  }
+}
