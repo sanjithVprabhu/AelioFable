@@ -1,12 +1,12 @@
 {
   "stage_1_raw_span": {
-    "traceId": "719ff26ce917dd8acb4e8beb716b9caf",
-    "spanId": "127a5159de591f71",
-    "parentSpanId": "51d26044a8d887e8",
+    "traceId": "2a5b95c1bed16da78ec738db171a6a5a",
+    "spanId": "e19d0c47b39146d7",
+    "parentSpanId": "42adacb6114a2434",
     "name": "chat claude-sonnet-5",
     "kind": "SPAN_KIND_CLIENT",
-    "startTimeUnixNano": "1788356203343973056",
-    "endTimeUnixNano": "1788356203345313148",
+    "startTimeUnixNano": "1788524401671331640",
+    "endTimeUnixNano": "1788524401672852487",
     "attributes": [
       {
         "key": "gen_ai.operation.name",
@@ -41,43 +41,13 @@
       {
         "key": "gen_ai.agent.call.id",
         "value": {
-          "stringValue": "01a06256-134b-724f-9d96-c1830f26b9dd"
+          "stringValue": "01a06c5c-9400-73e4-b49e-17b4d0cc7cbc"
         }
       },
       {
         "key": "gen_ai.conversation.id",
         "value": {
-          "stringValue": "01a06256-134b-724f-9d96-c184ef4091a7"
-        }
-      },
-      {
-        "key": "model_request_parameters",
-        "value": {
-          "stringValue": "{\"function_tools\":[{\"name\":\"lookup_order\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"lookup_customer\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"check_shipping\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"check_inventory\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"verify_eligibility\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"issue_refund\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"replace_item\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"apply_discount\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"search_kb\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"escalate_to_human\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"send_reply\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null},{\"name\":\"close_ticket\",\"parameters_json_schema\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"},\"description\":null,\"outer_typed_dict_key\":null,\"strict\":null,\"sequential\":false,\"kind\":\"function\",\"metadata\":null,\"timeout\":null,\"defer_loading\":false,\"unless_native\":null,\"with_native\":null,\"tool_kind\":null,\"return_schema\":null,\"include_return_schema\":null,\"toolset_id\":\"<agent>\",\"capability_id\":null}],\"native_tools\":[],\"tool_visibility\":{\"lookup_order\":\"visible\",\"lookup_customer\":\"visible\",\"check_shipping\":\"visible\",\"check_inventory\":\"visible\",\"verify_eligibility\":\"visible\",\"issue_refund\":\"visible\",\"replace_item\":\"visible\",\"apply_discount\":\"visible\",\"search_kb\":\"visible\",\"escalate_to_human\":\"visible\",\"send_reply\":\"visible\",\"close_ticket\":\"visible\"},\"revealed_tool_names\":[],\"deferred_capability_ids\":[],\"output_mode\":\"text\",\"output_object\":null,\"output_tools\":[],\"prompted_output_template\":null,\"allow_text_output\":true,\"allow_image_output\":false,\"instruction_parts\":null,\"thinking\":null}"
-        }
-      },
-      {
-        "key": "gen_ai.tool.definitions",
-        "value": {
-          "stringValue": "[{\"type\":\"function\",\"name\":\"lookup_order\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"lookup_customer\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"check_shipping\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"check_inventory\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"verify_eligibility\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"issue_refund\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"replace_item\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"apply_discount\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"search_kb\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"escalate_to_human\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"send_reply\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}},{\"type\":\"function\",\"name\":\"close_ticket\",\"parameters\":{\"additionalProperties\":true,\"properties\":{},\"type\":\"object\"}}]"
-        }
-      },
-      {
-        "key": "gen_ai.input.messages",
-        "value": {
-          "stringValue": "[{\"role\":\"user\",\"parts\":[{\"type\":\"text\",\"content\":\"[defective] customer writes about order 49475\"}]}]"
-        }
-      },
-      {
-        "key": "gen_ai.output.messages",
-        "value": {
-          "stringValue": "[{\"role\":\"assistant\",\"parts\":[{\"type\":\"tool_call\",\"id\":\"pyd_ai_6bc25e4a097e4c0bb8e7593902882476\",\"name\":\"lookup_order\",\"arguments\":{\"order_id\":49475}}]}]"
-        }
-      },
-      {
-        "key": "logfire.json_schema",
-        "value": {
-          "stringValue": "{\"type\":\"object\",\"properties\":{\"gen_ai.input.messages\":{\"type\":\"array\"},\"gen_ai.output.messages\":{\"type\":\"array\"},\"model_request_parameters\":{\"type\":\"object\"}}}"
+          "stringValue": "01a06c5c-9400-73e4-b49e-17b55cc90d52"
         }
       },
       {
@@ -111,94 +81,126 @@
   "stage_1_span_count_for_case": 12,
   "stage_2_events": [
     {
-      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
+      "case_id": "01a06c5c-9400-73e4-b49e-17b55cc90d52",
       "kind": "agent_start",
       "activity": "agent_start",
-      "ts": 1788356203340800091,
-      "source": "pydantic_ai",
-      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf",
-      "span_id": "51d26044a8d887e8"
+      "ts": 1788524401666337439,
+      "source": "otel_genai",
+      "trace_id": "2a5b95c1bed16da78ec738db171a6a5a",
+      "span_id": "42adacb6114a2434"
     },
     {
-      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
+      "case_id": "01a06c5c-9400-73e4-b49e-17b55cc90d52",
       "kind": "call_llm",
       "activity": "call_llm",
-      "ts": 1788356203343973056,
+      "ts": 1788524401671331640,
       "in_tokens": 3421,
       "out_tokens": 505,
       "provider": "function",
       "model": "claude-sonnet-5",
-      "source": "pydantic_ai",
-      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf",
-      "span_id": "127a5159de591f71"
+      "source": "otel_genai",
+      "trace_id": "2a5b95c1bed16da78ec738db171a6a5a",
+      "span_id": "e19d0c47b39146d7"
     },
     {
-      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
+      "case_id": "01a06c5c-9400-73e4-b49e-17b55cc90d52",
       "kind": "execute_tool",
       "activity": "lookup_order",
-      "ts": 1788356203347144402,
+      "ts": 1788524401674671532,
       "args": "{\"order_id\":49475}",
-      "source": "pydantic_ai",
-      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf",
-      "span_id": "7160434540f24d93"
+      "source": "otel_genai",
+      "trace_id": "2a5b95c1bed16da78ec738db171a6a5a",
+      "span_id": "8449ba36e2cfe054",
+      "result_hashes": [
+        [
+          "order_id",
+          "6c55e0a55b6e2b0d"
+        ],
+        [
+          "sku",
+          "54bd72a12ef0b87a"
+        ],
+        [
+          "order_total",
+          "637d0ca858a47d22"
+        ],
+        [
+          "status",
+          "55c75712244de617"
+        ],
+        [
+          "days_since_order",
+          "8b54089fee8d99a0"
+        ]
+      ]
     },
     {
-      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
+      "case_id": "01a06c5c-9400-73e4-b49e-17b55cc90d52",
       "kind": "gate_decision",
       "activity": "lookup_order",
-      "ts": 1788356203347501282,
+      "ts": 1788524401674990059,
       "verdict": "allow",
       "source": "aelio_gate",
-      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf"
+      "trace_id": "2a5b95c1bed16da78ec738db171a6a5a"
     },
     {
-      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
+      "case_id": "01a06c5c-9400-73e4-b49e-17b55cc90d52",
       "kind": "call_llm",
       "activity": "call_llm",
-      "ts": 1788356203350685688,
+      "ts": 1788524401677109998,
       "in_tokens": 5876,
       "out_tokens": 412,
       "provider": "function",
       "model": "claude-sonnet-5",
-      "source": "pydantic_ai",
-      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf",
-      "span_id": "a91bcfe40ec13564"
+      "source": "otel_genai",
+      "trace_id": "2a5b95c1bed16da78ec738db171a6a5a",
+      "span_id": "e75b84f04afb72c9"
     },
     {
-      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
+      "case_id": "01a06c5c-9400-73e4-b49e-17b55cc90d52",
       "kind": "execute_tool",
       "activity": "check_inventory",
-      "ts": 1788356203354844393,
+      "ts": 1788524401680277729,
       "args": "{\"sku\":\"LAP-14\"}",
-      "source": "pydantic_ai",
-      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf",
-      "span_id": "9e41ad9ebe5bd3ee"
+      "source": "otel_genai",
+      "trace_id": "2a5b95c1bed16da78ec738db171a6a5a",
+      "span_id": "daecd7796aeca4d0",
+      "result_hashes": [
+        [
+          "sku",
+          "54bd72a12ef0b87a"
+        ],
+        [
+          "in_stock",
+          "e75017cace788f82"
+        ]
+      ]
     },
     {
-      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
+      "case_id": "01a06c5c-9400-73e4-b49e-17b55cc90d52",
       "kind": "gate_decision",
       "activity": "check_inventory",
-      "ts": 1788356203355302653,
+      "ts": 1788524401680937982,
       "verdict": "allow",
       "source": "aelio_gate",
-      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf"
+      "trace_id": "2a5b95c1bed16da78ec738db171a6a5a"
     },
     {
-      "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
+      "case_id": "01a06c5c-9400-73e4-b49e-17b55cc90d52",
       "kind": "call_llm",
       "activity": "call_llm",
-      "ts": 1788356203358533539,
+      "ts": 1788524401685015703,
       "in_tokens": 8903,
       "out_tokens": 443,
       "provider": "function",
       "model": "claude-sonnet-5",
-      "source": "pydantic_ai",
-      "trace_id": "719ff26ce917dd8acb4e8beb716b9caf",
-      "span_id": "89d0e221609940dd"
+      "source": "otel_genai",
+      "trace_id": "2a5b95c1bed16da78ec738db171a6a5a",
+      "span_id": "5265ea54c61ec9cd"
     }
   ],
   "stage_3_case": {
-    "case_id": "01a06256-134b-724f-9d96-c184ef4091a7",
+    "case_id": "01a06c5c-9400-73e4-b49e-17b55cc90d52",
     "path": [
       "lookup_order",
       "check_inventory",
@@ -248,11 +250,11 @@
     "spend_share": 0.2479,
     "spend_known": true,
     "sample_cases": [
-      "01a06256-132c-7687-ac45-5daf5110ce7a",
-      "01a06256-134b-724f-9d96-c184ef4091a7",
-      "01a06256-13da-7758-901b-883d60d641b0",
-      "01a06256-148c-7322-a446-74d28c7e67ef",
-      "01a06256-14b1-72a0-9234-df6fe52b3957"
+      "01a06c5c-93d4-778a-83ed-cac7ce1a36f4",
+      "01a06c5c-9400-73e4-b49e-17b55cc90d52",
+      "01a06c5c-94a5-756a-ade2-a8919ae04624",
+      "01a06c5c-9587-7108-b057-4e481c171132",
+      "01a06c5c-95ae-7120-b85e-1fb3b5433457"
     ]
   },
   "stage_5_finding": {
@@ -263,11 +265,11 @@
     "impact_tokens": 103567,
     "impact_cost": 0.3551836428571428,
     "sample_cases": [
-      "01a06256-13b5-708e-8b31-ff09d7c05f03",
-      "01a06256-1673-710d-90c6-d3707355181e",
-      "01a06256-1794-76ae-ada2-0cdc4a9057ee",
-      "01a06256-191e-7434-936d-dcaa868221a9",
-      "01a06256-1969-74e0-a89a-218c6ccd2a0c"
+      "01a06c5c-947d-7637-952f-2c98f2a796de",
+      "01a06c5c-973b-7611-9393-d44910ea9730",
+      "01a06c5c-985c-72b8-b15b-1a4dbb37ec56",
+      "01a06c5c-99e3-777b-a7f1-faf17e6bb22c",
+      "01a06c5c-9a3f-73a4-a72f-6878ace7f660"
     ]
   },
   "stage_6_rule_results": [
@@ -279,8 +281,8 @@
       "held_ratio": 0.9090909090909091,
       "violations": 2,
       "example_cases": [
-        "01a06256-1565-751f-b583-0a02161a983a",
-        "01a06256-15b6-7435-a8c7-5c24f37fff47"
+        "01a06c5c-966a-75da-818b-6e8da109c933",
+        "01a06c5c-96b6-74ad-87dc-42355d9e123f"
       ]
     },
     {
@@ -318,9 +320,9 @@
       "held_ratio": 0.8083333333333333,
       "violations": 23,
       "example_cases": [
-        "01a06256-134b-724f-9d96-c184ef4091a7",
-        "01a06256-1393-75ca-a301-b24cff3f8e90",
-        "01a06256-1401-7748-b884-d28d716cae44"
+        "01a06c5c-9400-73e4-b49e-17b55cc90d52",
+        "01a06c5c-945b-77c6-9bff-f0f6a24b77ad",
+        "01a06c5c-94d4-7278-8837-0e9e11f8de37"
       ]
     },
     {
@@ -331,9 +333,9 @@
       "held_ratio": 0.925,
       "violations": 9,
       "example_cases": [
-        "01a06256-191e-7434-936d-dcaa868221a9",
-        "01a06256-1969-74e0-a89a-218c6ccd2a0c",
-        "01a06256-1a0c-725a-b7b0-dd7d2d4f0f5c"
+        "01a06c5c-99e3-777b-a7f1-faf17e6bb22c",
+        "01a06c5c-9a3f-73a4-a72f-6878ace7f660",
+        "01a06c5c-9ac8-722a-bbb0-dccc3dd80b14"
       ]
     }
   ],
@@ -409,18 +411,18 @@
     }
   },
   "stage_9_gate_decision": {
-    "ts": 1788356203889526675,
+    "ts": 1788524402298943766,
     "session": "shop_0016",
     "tool": "issue_refund",
     "verdict": "block",
     "rule": "R-01",
     "message": "issue_refund requires verify_eligibility earlier in this case.",
-    "trace_id": "1fea2c397f3809b1dc59c7ea3c8db85d"
+    "trace_id": "68abc548ad13fdfe2b86bc2ffcadd5b9"
   },
   "stage_9_audit_span": {
     "name": "aelio.gate.decision",
-    "startTimeUnixNano": "1788356203889526675",
-    "endTimeUnixNano": "1788356203889526675",
+    "startTimeUnixNano": "1788524402298943766",
+    "endTimeUnixNano": "1788524402298943766",
     "attributes": [
       {
         "key": "aelio.gate.verdict",
@@ -453,7 +455,7 @@
         }
       }
     ],
-    "traceId": "1fea2c397f3809b1dc59c7ea3c8db85d"
+    "traceId": "68abc548ad13fdfe2b86bc2ffcadd5b9"
   },
   "stage_9_block_payload_to_model": {
     "error": "constraint_violation",

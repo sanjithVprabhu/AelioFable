@@ -65,6 +65,29 @@ def is_content(key: str) -> bool:
     return key in CONTENT_ATTRS or key.startswith(CONTENT_PREFIXES)
 
 
+RESULT_KEYS = ("gen_ai.tool.call.result", "output.value", "traceloop.entity.output")
+RESULT_HASHES_ATTR = "aelio.result.hashes"
+
+
+def _result_hashes(span: dict) -> str | None:
+    """Value hashes of a tool result, computed BEFORE the raw result is dropped.
+
+    This is what keeps data-flow reconstruction possible under redaction: a
+    hash proves step 5 consumed what step 2 produced, without ever storing an
+    order total. No content reaches disk either way.
+    """
+    from .ir import hashes_of
+    for a in span.get("attributes", []):
+        if a.get("key") in RESULT_KEYS:
+            v = a.get("value", {})
+            raw = v.get("stringValue") if isinstance(v, dict) else v
+            if isinstance(raw, str) and raw:
+                pairs = hashes_of(raw)
+                if pairs:
+                    return json.dumps(pairs, separators=(",", ":"))
+    return None
+
+
 def redact(doc: dict) -> tuple[dict, int]:
     """Strip content-bearing attributes in place. Returns (doc, n_dropped)."""
     dropped = 0
@@ -74,8 +97,12 @@ def redact(doc: dict) -> tuple[dict, int]:
                 attrs = span.get("attributes")
                 if not attrs:
                     continue
+                digest = _result_hashes(span)
                 kept = [a for a in attrs if not is_content(str(a.get("key", "")))]
                 dropped += len(attrs) - len(kept)
+                if digest:
+                    kept.append({"key": RESULT_HASHES_ATTR,
+                                 "value": {"stringValue": digest}})
                 span["attributes"] = kept
     return doc, dropped
 

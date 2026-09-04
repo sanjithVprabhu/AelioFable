@@ -212,3 +212,38 @@ def test_keep_content_opt_out(tmp_path):
         assert srv.attrs_redacted == 0
     finally:
         srv.shutdown()
+
+
+def test_result_hashes_survive_redaction(server):
+    """Data flow needs to know what each step produced. Hashing before the
+    raw result is dropped keeps that possible with no content on disk."""
+    import glob
+    from aelio.ir import build_graph, value_hash
+    doc = {"resourceSpans": [{"scopeSpans": [{"spans": [
+        {"traceId": "c" * 32, "spanId": "1" * 16, "name": "invoke_agent a",
+         "startTimeUnixNano": "1", "endTimeUnixNano": "9", "attributes": [
+             {"key": "gen_ai.operation.name", "value": {"stringValue": "invoke_agent"}},
+             {"key": "session.id", "value": {"stringValue": "rh1"}}]},
+        {"traceId": "c" * 32, "spanId": "2" * 16, "name": "execute_tool lookup",
+         "startTimeUnixNano": "2", "endTimeUnixNano": "3", "attributes": [
+             {"key": "gen_ai.operation.name", "value": {"stringValue": "execute_tool"}},
+             {"key": "gen_ai.tool.name", "value": {"stringValue": "lookup_order"}},
+             {"key": "gen_ai.tool.call.arguments", "value": {"stringValue": '{"customer":"acme-corp"}'}},
+             {"key": "gen_ai.tool.call.result", "value": {"stringValue": '{"order_id":774421}'}}]},
+        {"traceId": "c" * 32, "spanId": "3" * 16, "name": "execute_tool refund",
+         "startTimeUnixNano": "4", "endTimeUnixNano": "5", "attributes": [
+             {"key": "gen_ai.operation.name", "value": {"stringValue": "execute_tool"}},
+             {"key": "gen_ai.tool.name", "value": {"stringValue": "issue_refund"}},
+             {"key": "gen_ai.tool.call.arguments", "value": {"stringValue": '{"order_id":774421}'}}]}]}]}]}
+    assert _post(server.port, data=json.dumps(doc).encode())[0] == 200
+
+    blob = "".join(open(p).read() for p in glob.glob(os.path.join(server.out_dir, "*.json")))
+    # arguments are kept on purpose (they are the fact ledger); the RESULT is not
+    assert "gen_ai.tool.call.result" not in blob, "raw results must not reach disk"
+    assert "aelio.result.hashes" in blob
+
+    events = read_folder(server.out_dir).events
+    graph = build_graph("rh1", events)
+    assert graph.data_edges, "the refund must link back to the lookup"
+    consumer = [o for o in graph.ops if o.tool_name == "issue_refund"][0]
+    assert consumer.data_pred and consumer.inputs[0].hash == value_hash("774421")

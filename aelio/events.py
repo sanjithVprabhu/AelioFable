@@ -6,6 +6,7 @@ and reads OTel GenAI semantic conventions in BOTH attribute generations
 """
 from __future__ import annotations
 
+import json
 import statistics
 from dataclasses import dataclass, field
 
@@ -59,6 +60,9 @@ class Event:
     source: str | None = None
     trace_id: str | None = None
     span_id: str | None = None
+    #: [(key, value_hash)] of the tool result — hashed at intake before the
+    #: raw result is redacted, so data flow survives without storing content
+    result_hashes: list | None = None
 
 
 @dataclass
@@ -204,9 +208,16 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
             tool = (attr_value(s, "gen_ai.tool.name", "tool.name")
                     or s.get("name", "tool").split(" ")[-1])
             q.tool_spans += 1
+            rh = attr_value(s, "aelio.result.hashes")
+            if rh:
+                try:
+                    rh = [tuple(x) for x in json.loads(rh)]
+                except (json.JSONDecodeError, TypeError, ValueError):
+                    rh = None
             events.append(Event(case, "execute_tool", str(tool), start,
                                 args=attr_value(s, "gen_ai.tool.call.arguments",
-                                                "tool.parameters", "input.value"), **prov))
+                                                "tool.parameters", "input.value"),
+                                result_hashes=rh or None, **prov))
         elif op == "gate_decision":
             # Enforcement writing its own audit record back into the trace.
             # Prefer the trace the decision was made inside (so it lands on the
