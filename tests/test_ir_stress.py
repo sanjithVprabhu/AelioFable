@@ -130,11 +130,16 @@ def test_self_reference_creates_no_edge():
 
 @pytest.mark.skipif(not os.path.isdir(SHOP), reason="shop demo not generated")
 def test_real_shop_traces_build_and_are_sane():
-    """120 real Pydantic AI sessions, with results redacted at intake — the
-    degraded-data path a customer will actually hit."""
+    """Real Pydantic AI sessions from the demo run — the degraded-data path a
+    customer actually hits, since results are redacted at intake.
+
+    The case count is whatever the last demo run produced; asserting a fixed
+    number just couples the suite to a demo argument.
+    """
     events = read_folder(SHOP).events
     graphs = build_graphs(events)
-    assert len(graphs) == 120
+    assert len(graphs) >= 50, "the demo should produce a meaningful population"
+    assert len(graphs) == len({e.case_id for e in events})
     assert all(x.shape and x.ops for x in graphs)
 
     cov = coverage(graphs, level="flow", top_n=20)
