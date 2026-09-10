@@ -17,4 +17,6 @@ demo/*spool*/
 demo/spool/
 demo/*.parquet
 demo/*.html
+# consoles start.sh writes for your own trace folders
+*-console.html
 out/

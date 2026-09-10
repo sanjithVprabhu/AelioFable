@@ -16,7 +16,7 @@ import statistics
 from dataclasses import dataclass, field
 
 from . import severity as sev
-from .events import LOOP_MARK, Case
+from .events import Case
 from .metrics import (TIMING_FULL, Overview, is_known, is_resolved,
                       terminal_activity, timing_quality)
 from .pricing import step_cost

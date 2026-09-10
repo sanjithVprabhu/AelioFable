@@ -3,7 +3,6 @@
 Section 10 of the build spec is a list of promises. Each one is a test here, so
 a regression breaks the build rather than quietly shipping a fake number.
 """
-import json
 import re
 import time
 
@@ -58,8 +57,8 @@ def test_preview_shows_its_arithmetic(log):
     cases, _rows, _q = log
     p = pv.build(Rule("C-99", "cost", {"max_tool_repeats": 2}), cases)
     assert p.saving.lines, "a saving with no arithmetic is a number to distrust"
-    assert any(str(p.saving.tokens).replace(",", " ")[:4] in l or "tokens" in l
-               for l in p.saving.lines)
+    assert any(str(p.saving.tokens).replace(",", " ")[:4] in line or "tokens" in line
+               for line in p.saving.lines)
 
 
 def test_whole_case_rules_preview_as_detection_not_enforcement(log):
@@ -297,7 +296,7 @@ def test_charts_are_accessible(page):
 # their denominator. Each test below is one numbered acceptance criterion.
 
 from aelio import severity as sv                                    # noqa: E402
-from aelio.metrics import load_targets, tile_state, wasted_spend    # noqa: E402
+from aelio.metrics import wasted_spend    # noqa: E402
 
 
 #: §2.8, the worked example, as a fixture. Period is ~1 day: that is the only
@@ -530,7 +529,6 @@ def test_code_surface_stays_dark_in_both_themes():
 
 def test_nothing_themed_paints_onto_the_pinned_code_surface():
     """Ink on #0D0D0D cannot be a theme token, or it vanishes in light mode."""
-    import re as _re
     from aelio.console_css import CSS
     # every rule whose background is the pinned code surface
     for sel in (".codeblk{", ".yaml{", ".arith{"):
@@ -726,7 +724,6 @@ def test_empty_result_says_so(sessions_screen):
 
 def test_numeric_bounds_are_real_comparisons_not_bands(sessions_screen):
     """`everything over $0.50` must mean $0.50, not the top tercile."""
-    import re as _re
     assert 'data-range="cost"' in sessions_screen
     for key in ("cost", "tokens", "ms"):
         if f'data-range="{key}"' not in sessions_screen:
@@ -768,7 +765,6 @@ def test_identity_attributes_are_ingested():
 
 def test_identity_facets_appear_when_the_attribute_is_present():
     """No tenant in the log means no tenant facet — and vice versa."""
-    import json as _json
     cases, _ = generate(18, seed=53)
     docs = to_otlp_docs(cases)
     # stamp a tenant on half the traces, the way an instrumented app would

@@ -15,7 +15,7 @@ emitted as data, so the browser only has to draw and respond.
 from __future__ import annotations
 
 import statistics
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 
 from .events import LOOP_MARK, Case
 from .metrics import is_resolved, terminal_activity
@@ -281,8 +281,6 @@ def build(cases: list[Case], variants=None, divergence=None,
                              case_share=n_drop / max(total, 1),
                              spend_usd=drop_spend if spend_known else None))
 
-    by_id = {n.id: n for n in nodes}
-
     # ---- edges, with the shares that make hover worth having --------------
     out_tot: dict[str, int] = {}
     in_tot: dict[str, int] = {}
@@ -529,7 +527,7 @@ def _minimise_crossings(layers: list[list], adj_in, adj_out) -> None:
                         total += 1
         return total
 
-    best = [list(l) for l in layers]
+    best = [list(layer) for layer in layers]
     best_x = crossings()
     for it in range(THOROUGHNESS):
         down = it % 2 == 0
@@ -546,11 +544,11 @@ def _minimise_crossings(layers: list[list], adj_in, adj_out) -> None:
             layers[li] = [v for _, _, v in keyed]
         x = crossings()
         if x < best_x:
-            best_x, best = x, [list(l) for l in layers]
+            best_x, best = x, [list(layer) for layer in layers]
         if best_x == 0:
             break
-    for i, l in enumerate(best):
-        layers[i] = l
+    for i, layer in enumerate(best):
+        layers[i] = layer
 
 
 def layout(m: ProcessMap, visible_edges: set[str] | None = None) -> ProcessMap:
@@ -836,7 +834,6 @@ def render_svg(m: ProcessMap, visible: set[str], gid: str, cold: bool,
     pinned = pinned or set()
     short = short or {}
     nodes = [n for n in m.nodes if n.x or n.kind == "start"]
-    drawn = {n.id for n in nodes}
     edges = [e for e in m.edges if e.id in visible and e.points]
     if not nodes:
         return ""

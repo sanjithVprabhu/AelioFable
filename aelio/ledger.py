@@ -14,10 +14,9 @@ from __future__ import annotations
 import json
 import os
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 
-from .events import LOOP_MARK, Case
-from .metrics import Maybe, Unknown, is_known
+from .events import Case
 
 MODES = ("observe", "warn", "block")
 #: Days of post-apply traffic before an observed impact is worth reporting.

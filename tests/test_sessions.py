@@ -12,7 +12,7 @@ from aelio.constraints import load_spec
 from aelio.dashboard import THIN, render_dashboard
 from aelio.divergence import diverge
 from aelio.events import abstract, flatten
-from aelio.metrics import (TIMING_DEGENERATE, TIMING_FULL, summarise, timed_cases,
+from aelio.metrics import (TIMING_DEGENERATE, summarise, timed_cases,
                            timing_note, timing_quality)
 from aelio.synth import generate, to_otlp_docs
 from aelio.variants import variant_table
@@ -294,7 +294,6 @@ def test_list_signals_name_their_rule_and_count():
     """`R-01 VIOLATION` beats `VIOLATION`; `LOOP x3` beats `LOOP`."""
     c = _blocked_case(recovers=False)
     c.repeats = 3
-    from aelio.divergence import diverge
     from aelio.constraints import Rule, RuleResult
     rr = RuleResult(Rule("R-01", "precedence",
                          {"require": "verify_eligibility", "before": "issue_refund"}))
@@ -333,9 +332,9 @@ def test_ac11_the_arriving_chip_reconciles_its_promise():
 def test_drill_links_carry_what_they_promised(page):
     links = re.findall(r'<button class="drill"[^>]*>', page)
     assert links
-    assert any("data-count=" in l for l in links), \
+    assert any("data-count=" in a for a in links), \
         "a link that promises N sessions must say N"
-    assert all("data-from=" in l for l in links)
+    assert all("data-from=" in a for a in links)
 
 
 def test_ac13_divergent_tool_arguments_render_both():

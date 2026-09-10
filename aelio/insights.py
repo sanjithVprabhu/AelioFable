@@ -15,11 +15,10 @@ from dataclasses import dataclass, field
 from . import severity as sev
 from .constraints import Rule
 from .divergence import DivergenceReport
-from .events import LOOP_MARK, Case
+from .events import LOOP_MARK
 from .metrics import Overview, Unknown, is_known, is_resolved, terminal_activity
 from .policy import RECOVERY_FLOOR
 from .pricing import step_cost
-from .variants import VariantRow
 
 
 @dataclass
@@ -507,8 +506,8 @@ def rule_ready_to_promote(rule_states, cases, o: Overview) -> list[Insight]:
             ctas=[CTA(f"Promote {st.rule_id} to block", "A", "preview", primary=True,
                       target=f"mode:{st.rule_id}:block"),
                   CTA("Keep observing", "D", "copy",
-                      payload=f"aelio dismiss --insight rule-ready-to-promote "
-                              f"--reason needs-more-time"),
+                      payload="aelio dismiss --insight rule-ready-to-promote "
+                              "--reason needs-more-time"),
                   CTA("Rule is trivial, delete it", "D", "copy",
                       payload=f"# remove {st.rule_id} from constraints.yaml")]))
     return out

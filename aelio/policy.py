@@ -10,12 +10,10 @@ tells you to tighten is a system nobody trusts to tighten.
 """
 from __future__ import annotations
 
-import statistics
 from dataclasses import dataclass, field
 
 from . import severity as sev
 from .events import Case
-from .metrics import is_resolved, terminal_activity
 
 #: A rule needs this much evidence, and this long observing, before Aelio will
 #: offer to promote it. Both are deliberately conservative: a human turns on
@@ -201,7 +199,6 @@ def _held_history(rr, cases: list[Case], buckets: int = 8) -> list[float]:
 def build_economics(cases: list[Case]) -> Economics:
     """Decision census, honest loss figure, and the gate's own overhead."""
     ec = Economics()
-    by_case = {c.case_id: c for c in cases}
     gross, unrecovered, excluded = 0.0, 0.0, set()
     gross_known = True
 

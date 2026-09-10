@@ -4,10 +4,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -e . pytest ruff
+      # Pinned: an unpinned linter turns "a new ruff shipped" into "your build
+      # is red", on a schedule nobody chose. The rule set lives in pyproject.
+      - run: pip install -e . pytest "ruff==0.16.6"
       - run: ruff check aelio aelio_gate tests
       - run: pytest

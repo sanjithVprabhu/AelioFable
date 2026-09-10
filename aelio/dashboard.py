@@ -11,7 +11,6 @@ ledger it writes is what the next render reads back as `Applied 4 d ago`.
 """
 from __future__ import annotations
 
-import html
 import json
 import re
 import statistics
@@ -24,7 +23,7 @@ from . import ledger as ldg
 from . import preview as pv
 from .console_css import CSS
 from .console_js import JS
-from .constraints import Rule, RuleResult, dump_spec
+from .constraints import dump_spec
 from .divergence import DivergenceReport
 from .events import LOOP_MARK, Case, Quality
 from . import policy as pol
@@ -569,14 +568,12 @@ def _config_preview(i: ins.Insight, c: ins.CTA) -> str:
 def preview_drawer(key: str, i: ins.Insight, c: ins.CTA, ctx: Ctx) -> str:
     can_block = ldg.can_block(ctx.entries, c.rule.id if c.rule else (c.target or i.id))
     body_parts: list[str] = []
-    yaml_text = ""
     predicted = ""
 
     enforceable = True
     if c.rule is not None:
         p = pv.build(c.rule, ctx.cases)
         enforceable = p.enforceable
-        yaml_text = p.yaml
         valid = tag("ok", "valid", True) if p.valid else tag("bad", "invalid", True)
         body_parts.append(
             f'<div class="sect"><h4>Rule <span class="dim">— editable</span> {valid}</h4>'
@@ -598,20 +595,22 @@ def preview_drawer(key: str, i: ins.Insight, c: ins.CTA, ctx: Ctx) -> str:
                   if not p.enforceable else
                   f'<div class="fig"><div class="k">Would have blocked</div>'
                   f'<div class="v">{len(p.blocks)}</div><div class="s">calls</div></div>')
-        risk = (f'<div class="fig"><div class="k">False-positive risk</div>'
-                f'<div class="v">n/a</div><div class="s">nothing is blocked, so nothing '
-                f'can be blocked wrongly</div></div>'
+        fp_note = ("blocks in sessions that succeeded anyway" if p.false_positives
+                   else "no blocks hit a healthy session")
+        saved_unit = (tok(p.saving.tokens) + " tokens" if p.saving.kind == "tokens"
+                      else "sessions flagged" if p.saving.kind == "detection"
+                      else "calls prevented")
+        risk = ('<div class="fig"><div class="k">False-positive risk</div>'
+                '<div class="v">n/a</div><div class="s">nothing is blocked, so nothing '
+                'can be blocked wrongly</div></div>'
                 if not p.enforceable else
                 f'<div class="{risk_cls}"><div class="k">False-positive risk</div>'
                 f'<div class="v">{p.false_positives}</div>'
-                f'<div class="s">{"blocks in sessions that succeeded anyway"
-                                  if p.false_positives else "no blocks hit a healthy session"}'
+                f'<div class="s">{fp_note}'
                 f'{f" · {fp_rate:.0%} of blocks" if fp_rate else ""}</div></div>')
         saved = (f'<div class="fig"><div class="k">Would have saved</div>'
                  f'<div class="v">{usd(p.saving.usd) if p.saving.kind == "tokens" else p.saving.prevented_calls}</div>'
-                 f'<div class="s">{tok(p.saving.tokens) + " tokens" if p.saving.kind == "tokens"
-                                   else "sessions flagged" if p.saving.kind == "detection"
-                                   else "calls prevented"}</div></div>')
+                 f'<div class="s">{saved_unit}</div></div>')
         body_parts.append(
             f'<div class="sect"><div class="figs">'
             f'<div class="fig"><div class="k">Cases affected</div>'
@@ -619,7 +618,7 @@ def preview_drawer(key: str, i: ins.Insight, c: ins.CTA, ctx: Ctx) -> str:
             f'<div class="s">of {p.cases_total}</div></div>'
             f'{second}{risk}{saved}</div></div>')
 
-        arith = "\n".join(escape(l) for l in p.saving.lines[:-1])
+        arith = "\n".join(escape(line) for line in p.saving.lines[:-1])
         last = escape(p.saving.lines[-1]) if p.saving.lines else ""
         bound = ("\nupper bound: assumes the session stops at the limit"
                  if p.saving.upper_bound else "")
@@ -683,11 +682,11 @@ def preview_drawer(key: str, i: ins.Insight, c: ins.CTA, ctx: Ctx) -> str:
         f'data-copy="">Copy apply command</button>'
         + (f'<button class="btn" data-copy-from="#y-{key}" data-copy="">Copy rule YAML</button>'
            if c.rule is not None else "")
-        + f'<button class="btn ghost" data-close>Cancel</button>'
-        f'<p class="applynote">Aelio applies this from the CLI. The console is a static '
-        f'file and will not edit your repo behind your back — running the command writes '
-        f'the rule and the ledger entry that this card reads back.</p>'
-        f'</footer></aside>')
+        + '<button class="btn ghost" data-close>Cancel</button>'
+        '<p class="applynote">Aelio applies this from the CLI. The console is a static '
+        'file and will not edit your repo behind your back — running the command writes '
+        'the rule and the ledger entry that this card reads back.</p>'
+        '</footer></aside>')
 
 
 # ------------------------------------------------------------------ shell
@@ -1152,7 +1151,7 @@ def screen_reliability(cases, o: Overview, insight_list, ctx: Ctx, previews) -> 
     deads = [d for d in (dead_air_max_ms(c) for c in timed_cases(cases)) if is_known(d)]
     note = timing_note(cases)
     h.append('<div class="card"><header><h2>Latency</h2>'
-             f'<span class="sub">where the wall-clock goes'
+             '<span class="sub">where the wall-clock goes'
              + (f' &middot; {escape(note)}' if note else '') + '</span></header>'
              '<div class="body">'
              '<div class="scroll"><table><thead><tr><th>Component</th>'
@@ -1591,7 +1590,7 @@ def screen_policy(cases, divergence, insight_list, ctx: Ctx, previews,
         f'<div class="v">{rate(ec.recovered, ec.block) if ec.block else "no blocks"}'
         f'{" recovered" if ec.block else ""}</div>'
         f'<div class="s">{len(lost)} sessions ended at a block</div>'
-        + (f'<span class="delta bad">needs attention</span>' if gate_tone else
+        + ('<span class="delta bad">needs attention</span>' if gate_tone else
            '<span class="delta flat">nothing blocked yet</span>') + '</div>'
         f'<div class="hb"><div class="k">Enforcement surface</div>'
         f'<div class="v">{len(rule_states)} rules</div>'
@@ -1645,7 +1644,7 @@ def screen_policy(cases, divergence, insight_list, ctx: Ctx, previews,
             return ""
 
         for st in rule_states:
-            v = (f'<span class="dimr">0</span>' if not st.violations
+            v = ('<span class="dimr">0</span>' if not st.violations
                  else tag("bad", f"{st.violations:,}", True))
             bar_cls = "bar cold" if st.cold else "bar"
             ratio = st.held_ratio or 0
@@ -1733,7 +1732,7 @@ def screen_policy(cases, divergence, insight_list, ctx: Ctx, previews,
              f'<div class="basis">{ec.block} blocks &middot; {ec.recovered} recovered '
              f'&middot; {ec.block - ec.recovered} sessions lost</div>'
              + (f'<div class="tnote">{foot}</div>' if foot else "")
-             + f'<div class="s">net of unrecovered sessions</div></div>')
+             + '<div class="s">net of unrecovered sessions</div></div>')
     h.append(f'<div class="kpi"><div class="k">Blocks this period</div>'
              f'<div class="v">{ec.block:,}</div>'
              f'<div class="basis">of {ec.total:,} decisions</div>'
@@ -1778,8 +1777,8 @@ def screen_policy(cases, divergence, insight_list, ctx: Ctx, previews,
             rec = any(x.kind == "execute_tool" and x.activity == e.activity
                       for x in c.events[idx + 1:])
         recell = ('<span class="dimr">—</span>' if rec is None
-                  else f'<span class="ok">&check;</span>' if rec
-                  else f'<span class="bad">&cross;</span>')
+                  else '<span class="ok">&check;</span>' if rec
+                  else '<span class="bad">&cross;</span>')
         lat = micros(e.latency_us)
         bi = next((k for k, (cc, ee) in enumerate(blocks) if ee is e), None)
         h.append(
@@ -2247,7 +2246,7 @@ def screen_sessions(cases, rows, o: Overview, divergence, ctx: Ctx,
                 f'</div>')
 
         h.append(
-            f'<div class="logfoot"><span class="lg"></span>'
+            '<div class="logfoot"><span class="lg"></span>'
             + ('<span class="lt"></span>' if tq != TIMING_ABSENT else "")
             + f'<span class="lk"></span><span class="lc">{len(steps)} steps</span>'
             f'<span class="ln">{tok(c.tokens)}</span>'

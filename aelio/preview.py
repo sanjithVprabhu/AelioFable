@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from aelio_gate.gate import Gate
 
 from .constraints import Rule
-from .events import LOOP_MARK, Case
+from .events import Case
 from .metrics import is_resolved, terminal_activity
 from .pricing import step_cost
 

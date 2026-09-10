@@ -58,7 +58,7 @@ color:var(--ink-45)}
 .rail{border-right:1px solid var(--hair);position:sticky;top:0;height:100vh;
 display:flex;flex-direction:column;padding:14px 10px 10px;gap:1px;
 background:var(--ground)}
-.brand{display:flex;align-items:center;gap:11px;padding:2px 5px 14px}
+.brand{display:flex;align-items:center;gap:11px;padding:2px 5px 26px}
 canvas.mark{display:block;flex-shrink:0;border-radius:22%;
 background:var(--mark-bg);color:var(--mark-ink)}
 .brandtext{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -103,7 +103,7 @@ transition:transform 120ms ease-out}
 .railmin .rail{padding:14px 8px 10px;align-items:center}
 .railmin .brandtext,.railmin .nav .lbl,.railmin .nav .n,
 .railmin .acctname,.railmin .collapse .lbl{display:none}
-.railmin .brand{justify-content:center;padding:2px 0 14px}
+.railmin .brand{justify-content:center;padding:2px 0 26px}
 .railmin .nav{justify-content:center;padding:0;gap:0;width:44px}
 .railmin .acct{justify-content:center;padding:6px 0}
 .railmin .collapse{justify-content:center;padding:0;width:44px}
@@ -407,7 +407,7 @@ margin-bottom:16px;font-size:13px;color:var(--ink-70)}
 .app{grid-template-columns:64px 1fr}
 .rail{padding:14px 8px 10px;align-items:center}
 .brandtext,.nav .lbl,.nav .n,.acctname,.collapse .lbl{display:none}
-.brand{justify-content:center;padding:2px 0 14px}
+.brand{justify-content:center;padding:2px 0 26px}
 .nav{justify-content:center;padding:0;gap:0;width:44px}
 .acct{justify-content:center;padding:6px 0}
 .collapse{justify-content:center;padding:0;width:44px}

@@ -189,7 +189,7 @@ def test_ac5_no_cta_proposes_the_mode_the_rule_is_already_in():
 def test_no_rendered_cta_repeats_a_verb(screen):
     for acts in re.findall(r'<div class="actions">(.*?)</div>', screen, re.S):
         labels = re.findall(r">([^<>]{3,40})</button>", acts)
-        labels = [l.strip() for l in labels if l.strip()]
+        labels = [x.strip() for x in labels if x.strip()]
         assert len(labels) == len(set(labels)), f"duplicate CTA: {labels}"
 
 
