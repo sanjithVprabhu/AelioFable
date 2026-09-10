@@ -799,6 +799,23 @@ def _esc(s: str) -> str:
     return escape(str(s))
 
 
+def script_json(obj) -> str:
+    """JSON safe to embed in a `<script>` element.
+
+    Tool names come out of customer traces and land in the tooltip payload. A
+    name containing `</script>` closes the element from inside a JSON string —
+    the HTML parser does not care that it is quoted — and everything after it
+    is parsed as markup. Escaping `<` closes that off; U+2028/9 are escaped
+    too because they are line terminators to a JavaScript parser but not to
+    JSON.
+    """
+    import json as _j
+    return (_j.dumps(obj)
+            .replace("<", "\\u003c")
+            .replace(" ", "\\u2028")
+            .replace(" ", "\\u2029"))
+
+
 def edge_class(e: MapEdge) -> str:
     if e.is_self_loop:
         return "e-self"
@@ -1082,7 +1099,6 @@ def render_panel(cases: list[Case], variants=None, divergence=None,
                  insights=None, default_coverage: int = DEFAULT_COVERAGE,
                  drop_cta: tuple | None = None) -> str:
     """The whole panel: controls, every coverage step, tooltips, table."""
-    import json as _json
     m = build(cases, variants, divergence, insights)
     if not [n for n in m.nodes if n.kind == "activity"]:
         return ('<div class="card"><header><h2>Process map</h2></header>'
@@ -1198,5 +1214,5 @@ def render_panel(cases: list[Case], variants=None, divergence=None,
         '<div class="pm-tip" hidden></div>'
         + _table_view(m) +
         f'<script type="application/json" class="pm-data">'
-        f'{_json.dumps({"tips": data, "dims": dims, "cov": cov_to_gid, "default": default_coverage, "steps": list(COVERAGE_STEPS), "covmeta": cov_meta, "edges_total": n_real})}'
+        f'{script_json({"tips": data, "dims": dims, "cov": cov_to_gid, "default": default_coverage, "steps": list(COVERAGE_STEPS), "covmeta": cov_meta, "edges_total": n_real})}'
         f'</script></div>')

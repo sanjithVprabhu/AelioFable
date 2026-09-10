@@ -291,6 +291,30 @@ aelio store ./spool --out ./store --append   # run this on a timer
 aelio analyze ./store --dashboard console.html
 ```
 
+## Watch it live
+
+```sh
+python demo/live_watch.py 70          # or add --gated
+```
+
+Starts the real intake endpoint on a real port, runs the agent against it, and
+tails the spool while traces arrive — printing each behaviour the moment it is
+first seen:
+
+```
+elapsed   cases variants  events   behaviour first seen
+   1.5s       5        3      57   NEW lookup_order → check_shipping → send_reply → close_ticket
+   3.0s      15        8     179   NEW lookup_order → search_kb ⟲ → send_reply → close_ticket
+   4.6s      25       10     299   NEW lookup_order → lookup_customer → apply_discount → …
+   6.1s      35       10     423   …
+  12.4s      70       10     884   …
+```
+
+Watch the discovery curve saturate: ten behaviours are found in the first five
+seconds, and the next forty-five cases add none. **That is the whole thesis —
+once the baseline settles, a variant appearing is news**, and it is the
+primitive the drift monitor is built on.
+
 ## The full demo — a real agent, observed then governed
 
 ```sh

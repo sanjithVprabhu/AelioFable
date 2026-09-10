@@ -18,13 +18,14 @@ END = "■ end"
 
 @dataclass
 class DFG:
-    nodes: dict[str, int] = field(default_factory=dict)          # activity -> case count
-    edges: dict[tuple[str, str], int] = field(default_factory=dict)
-    self_loops: dict[str, int] = field(default_factory=dict)     # activity -> cases w/ repeats
+    #: counts are sampling-weighted population estimates, not row counts
+    nodes: dict[str, float] = field(default_factory=dict)
+    edges: dict[tuple[str, str], float] = field(default_factory=dict)
+    self_loops: dict[str, float] = field(default_factory=dict)
     positions: dict[str, float] = field(default_factory=dict)    # activity -> median rank
 
     @property
-    def max_edge(self) -> int:
+    def max_edge(self) -> float:
         return max(self.edges.values(), default=1)
 
 
@@ -34,17 +35,18 @@ def build_dfg(cases: list[Case]) -> DFG:
     for c in cases:
         path = [a.removesuffix(LOOP_MARK) for a in c.path]
         looped = {a.removesuffix(LOOP_MARK) for a in c.path if a.endswith(LOOP_MARK)}
+        w = getattr(c, "weight", 1.0)
         for a in looped:
-            g.self_loops[a] = g.self_loops.get(a, 0) + 1
+            g.self_loops[a] = g.self_loops.get(a, 0) + w
         if not path:
             continue
         n = len(path)
         for i, a in enumerate(path):
-            g.nodes[a] = g.nodes.get(a, 0) + 1
+            g.nodes[a] = g.nodes.get(a, 0) + w
             ranks.setdefault(a, []).append(i / max(n - 1, 1))
         seq = [START] + path + [END]
         for a, b in zip(seq, seq[1:]):
-            g.edges[(a, b)] = g.edges.get((a, b), 0) + 1
+            g.edges[(a, b)] = g.edges.get((a, b), 0) + w
     g.positions = {a: statistics.median(v) for a, v in ranks.items()}
     return g
 
@@ -85,7 +87,7 @@ def render_svg(g: DFG, width: int = 1180, node_w: int = 168, node_h: int = 46,
     pos[START] = (pad - 46, height / 2 - node_h / 2)
     pos[END] = (width - pad + 14, height / 2 - node_h / 2)
 
-    def w_for(count: int) -> float:
+    def w_for(count: float) -> float:
         return round(1.1 + 4.6 * (count / g.max_edge) ** 0.55, 2)
 
     out = [f"<svg viewBox='0 0 {width} {height}' class='dfg' "
@@ -115,7 +117,7 @@ def render_svg(g: DFG, width: int = 1180, node_w: int = 168, node_h: int = 46,
                    "fill='none' marker-end='url(#ar)'/>")
         lx, ly = (x1 + x2) / 2, (y1 + y2) / 2 - 5
         out.append(f"<text x='{lx:.0f}' y='{ly:.0f}' class='edge-label' "
-                   f"text-anchor='middle'>{count:,}</text>")
+                   f"text-anchor='middle'>{count:,.0f}</text>")
 
     for a, (x, y) in pos.items():
         if a in (START, END):
@@ -129,13 +131,13 @@ def render_svg(g: DFG, width: int = 1180, node_w: int = 168, node_h: int = 46,
                    f"<text x='{x + node_w / 2:.0f}' y='{y + 19:.0f}' text-anchor='middle' "
                    f"class='node-name'>{escape(a)}</text>"
                    f"<text x='{x + node_w / 2:.0f}' y='{y + 34:.0f}' text-anchor='middle' "
-                   f"class='node-count'>{g.nodes[a]:,} cases</text></g>")
+                   f"class='node-count'>{g.nodes[a]:,.0f} cases</text></g>")
         if loops:
             lx, ly = x + node_w / 2, y - 4
             out.append(f"<path d='M{lx - 26:.0f} {ly:.0f} C{lx - 20:.0f} {ly - 26:.0f} "
                        f"{lx + 20:.0f} {ly - 26:.0f} {lx + 24:.0f} {ly:.0f}' class='loop-edge' "
                        "fill='none' marker-end='url(#arl)'/>")
             out.append(f"<text x='{lx:.0f}' y='{ly - 26:.0f}' text-anchor='middle' "
-                       f"class='loop-label'>&#8635; {loops:,}</text>")
+                       f"class='loop-label'>&#8635; {loops:,.0f}</text>")
     out.append("</svg>")
     return "".join(out)

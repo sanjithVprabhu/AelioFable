@@ -6,10 +6,12 @@ and reads OTel GenAI semantic conventions in BOTH attribute generations
 """
 from __future__ import annotations
 
+import json
 import statistics
 from dataclasses import dataclass, field
 
 from .pricing import step_cost
+from .sampling import SamplingState, adjusted_count
 
 LOOP_MARK = " ⟲"  # appended to an activity when consecutive repeats collapse
 GATE_SPAN = "aelio.gate.decision"
@@ -81,6 +83,14 @@ class Event:
     source: str | None = None
     trace_id: str | None = None
     span_id: str | None = None
+    #: [(key, value_hash)] of the tool result — hashed at intake before the
+    #: raw result is redacted, so data flow survives without storing content
+    result_hashes: list | None = None
+    #: population members this retained event represents (1.0 when unsampled).
+    #: See aelio.sampling — counting rows under sampling makes every frequency
+    #: claim wrong, and error-biased tail policies make it wrong in the worst
+    #: possible direction.
+    weight: float = 1.0
     # Change attribution, read off the resource. `prompt_version` cannot be
     # backfilled after the fact, which is why it is captured from day one.
     version: str | None = None          # service.version
@@ -105,6 +115,13 @@ class Quality:
     llm_spans_with_usage: int = 0
     tool_spans: int = 0
     gate_spans: int = 0
+    rich_spans: int = 0          # retrieval, memory, plan, handoff, workflow
+    #: SDK span limits default to 128 attributes/events/links; exceeding them
+    #: drops data silently. A non-zero count means the span is incomplete and
+    #: anything concluded from it is suspect.
+    truncated_spans: int = 0
+    dropped_fields: int = 0
+    sampling: SamplingState = field(default_factory=SamplingState)
     unmapped_spans: int = 0
     orphan_spans: int = 0
 
@@ -165,6 +182,25 @@ def convention(span: dict) -> str:
     return "unknown"
 
 
+#: GenAI operations beyond the core four. Each becomes an event in its own
+#: right; whether it enters the behavioural path is decided in `aelio.ir`
+#: (PATH_BEARING), not here.
+_RICH_OPS = frozenset({
+    "retrieval", "embeddings", "plan", "create_agent", "invoke_workflow",
+    "transfer_to_agent", "search_memory", "create_memory", "update_memory",
+    "upsert_memory", "delete_memory", "create_memory_store",
+    "delete_memory_store",
+})
+
+
+def _rich_activity(span: dict, op: str) -> str:
+    """A name for the activity, so two retrievals against different sources are
+    distinguishable rather than collapsing into one anonymous step."""
+    src = attr_value(span, "gen_ai.data_source.id", "gen_ai.memory.store.id",
+                     "gen_ai.agent.name")
+    return f"{op}:{src}" if src else op
+
+
 def _operation(span: dict) -> str | None:
     if span.get("name") == INVENTORY_SPAN or attr_value(span, "aelio.gate.tools_offered"):
         return "tool_inventory"
@@ -223,7 +259,17 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
     for s in spans:
         tid = s.get("traceId", "?")
         prov = {"source": convention(s), "trace_id": tid or None,
-                "span_id": s.get("spanId") or None, **origin[id(s)]}
+                "span_id": s.get("spanId") or None,
+                "weight": q.sampling.observe(
+                    adjusted_count(s.get("traceState") or s.get("trace_state"))),
+                **origin[id(s)]}
+        _dropped = sum(int(s.get(k) or 0) for k in
+                       ("droppedAttributesCount", "dropped_attributes_count",
+                        "droppedEventsCount", "dropped_events_count",
+                        "droppedLinksCount", "dropped_links_count"))
+        if _dropped:
+            q.truncated_spans += 1
+            q.dropped_fields += _dropped
         case = trace_session.get(tid)
         if case is None:
             q.orphan_spans += 1
@@ -265,9 +311,16 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
             tool = (attr_value(s, "gen_ai.tool.name", "tool.name")
                     or s.get("name", "tool").split(" ")[-1])
             q.tool_spans += 1
+            rh = attr_value(s, "aelio.result.hashes")
+            if rh:
+                try:
+                    rh = [tuple(x) for x in json.loads(rh)]
+                except (json.JSONDecodeError, TypeError, ValueError):
+                    rh = None
             events.append(Event(case, "execute_tool", str(tool), start, end,
                                 args=attr_value(s, "gen_ai.tool.call.arguments",
-                                                "tool.parameters", "input.value"), **prov))
+                                                "tool.parameters", "input.value"),
+                                result_hashes=rh or None, **prov))
         elif op == "tool_inventory":
             # Not a step in the case: the surface the session was offered.
             sid = attr_value(s, "session.id")
@@ -292,6 +345,20 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
                                 message=(str(attr_value(s, "aelio.gate.message") or "") or None),
                                 latency_us=attr_value(s, "aelio.gate.latency_us"),
                                 **prov))
+        elif op in _RICH_OPS:
+            # The GenAI enum defines eighteen operations; handling four meant a
+            # RAG agent's retrieval steps and every memory read were silently
+            # dropped, so two cases that retrieved completely different things
+            # looked identical — and the quality panel showed a high unmapped
+            # count on exactly those agents.
+            q.rich_spans += 1
+            activity = _rich_activity(s, op)
+            events.append(Event(case, op, activity, start,
+                                args=attr_value(s, "gen_ai.tool.call.arguments",
+                                                "gen_ai.retrieval.query.text",
+                                                "gen_ai.memory.query.text",
+                                                "tool.parameters", "input.value"),
+                                **prov))
         else:
             q.unmapped_spans += 1
     events.sort(key=lambda e: (e.case_id, e.ts, 0 if e.kind == "agent_start" else 1))
@@ -311,6 +378,7 @@ class Case:
     llm_token_series: list[int] = field(default_factory=list)
     repeats: int = 0               # extra consecutive repeats collapsed away
     outcome: str | None = None
+    weight: float = 1.0
     events: list[Event] = field(default_factory=list)
 
     @property
@@ -335,6 +403,9 @@ def abstract(events: list[Event]) -> list[Case]:
         raw: list[str] = []
         c = Case(cid, (), ())
         c.events = evs
+        # every span in a trace shares one sampling decision, so the case's
+        # weight is the weight of its events, not their sum
+        c.weight = max((e.weight for e in evs), default=1.0)
         for e in evs:
             if e.kind == "call_llm":
                 c.llm_steps += 1

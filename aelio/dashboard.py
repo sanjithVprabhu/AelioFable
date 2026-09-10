@@ -276,6 +276,19 @@ def spark(values: list[float], w: int = 108, h: int = 26, focal: bool = False) -
             f'stroke-width="1.2"/></svg>')
 
 
+def _cases(r) -> str:
+    """Observed rows, and the population estimate when sampling makes them
+    differ — showing only one of the two would be a lie either way.
+
+    `.muted` came from the dashboard this rebuild replaced; the same role is
+    `.dimr` here, and an unstyled span would read as a second real figure.
+    """
+    if abs(r.weight - r.n) < 0.5:
+        return f"{r.n:,}"
+    return (f'{r.n:,}<span class="dimr" style="font-size:11px"> of ~'
+            f'{r.weight:,.0f}</span>')
+
+
 def stacked_area(series_a: list[float], series_b: list[float], labels: list[str],
                  w: int = 560, h: int = 150, aria: str = "") -> str:
     """Two stacked series. Marks are white-scale; cream carries the focal one."""
@@ -728,8 +741,30 @@ def trust_line(q: Quality | None, o: Overview, env: str | None,
             (f' <span class="dim">({tok(missing)} spans missing usage)</span>'
              if missing else ""),
             f'<b>{tok(q.unmapped_spans)}</b> unmapped',
-            f'<b>{tok(q.orphan_spans)}</b> orphan',
-            '<b>100%</b> sample']
+            f'<b>{tok(q.orphan_spans)}</b> orphan']
+
+    # `100% sample` used to be a literal here, which is exactly the fabricated
+    # number this trust line exists to prevent. Ask the log instead.
+    samp = getattr(q, "sampling", None)
+    if samp is None or not samp.spans:
+        bits.append('<b>100%</b> sample')
+    elif samp.is_sampled:
+        cls = "t-warn" if cls == "t-ok" else cls
+        rate = samp.effective_rate
+        bits.append(f'<b class="miss" title="{escape(samp.describe())}">'
+                    f'sampled &middot; ~{rate:.0%} of traffic retained</b>')
+    elif samp.spans_with_weight == 0:
+        bits.append(f'<b title="{escape(samp.describe())}">'
+                    f'<span class="dim">sampling</span> unreported</b>')
+    else:
+        bits.append('<b>100%</b> sample')
+
+    if getattr(q, "truncated_spans", 0):
+        cls = "t-warn" if cls == "t-ok" else cls
+        bits.append(f'<b class="miss" title="SDK span limits drop data silently; '
+                    f'anything concluded from these spans is suspect.">'
+                    f'{tok(q.truncated_spans)} truncated</b> '
+                    f'<span class="dim">({tok(q.dropped_fields)} fields)</span>')
     if vh is not None and not vh["prompt"]:
         cls = "t-warn" if cls == "t-ok" else cls
         bits.append('<b class="miss" title="aelio.prompt_version cannot be '
@@ -1413,7 +1448,7 @@ def screen_behaviour(cases, rows, o: Overview, ctx: Ctx, previews,
              '<button class="btn ghost" data-table="t-variants">View as data'
              '</button>'
              f'<script type="application/json" class="vsort-data">'
-             f'{json.dumps(disclosures)}</script></header>'
+             f'{pmap.script_json(disclosures)}</script></header>'
              '<div class="body"><div class="scroll"><table class="vtable">'
              '<thead><tr>'
              '<th>Variant</th><th>Signals</th><th>Path</th><th class="r">Cases</th>'
@@ -1437,7 +1472,7 @@ def screen_behaviour(cases, rows, o: Overview, ctx: Ctx, previews,
                  f'<td class="sigs">{_signal_cell(signals.get(r.variant_id))}</td>'
                  f'<td class="pathcell">'
                  f'{path_chips(r.path, r.variant_id, r.repeat_runs)}</td>'
-                 f'<td class="r num">{r.n:,}</td>'
+                 f'<td class="r num">{_cases(r)}</td>'
                  f'<td class="r num">{r.share:.1%}</td>'
                  f'<td class="oc">{_outcome_cell(r)}</td>'
                  f'<td class="r num">{tok(r.med_tokens)}</td>'
