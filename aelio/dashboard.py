@@ -263,6 +263,11 @@ def render_dashboard(cases: list[Case], rows: list[VariantRow], findings: list[F
         if getattr(quality, "truncated_spans", 0):
             extra += (f"<br><b style='color:#e8b04b'>{quality.truncated_spans:,} "
                       f"truncated</b> spans dropped {quality.dropped_fields:,} fields")
+        # Stated either way: no error signal at all and a genuinely clean run
+        # look identical in a count, and only one of them is good news.
+        errs = getattr(quality, "error_spans", 0)
+        extra += (f"<br><b style='color:#e8b04b'>{errs:,} failed</b> spans"
+                  if errs else "<br>no span reported a failure")
         h.append("<div class='railfoot'><div style='font:600 10.5px/1.4 IBM Plex Mono,monospace;"
                  "letter-spacing:.09em'>DATA QUALITY</div>"
                  f"<div class='qbar'><div style='width:{pct:.0%}'></div></div>"

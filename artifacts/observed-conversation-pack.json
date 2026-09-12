@@ -1,0 +1,233 @@
+{
+  "messages": [
+    {
+      "session": "obs_001",
+      "intent": "refund",
+      "message": "Customer says this is urgent and asks for an immediate refund.",
+      "world": {
+        "order_id": 61001,
+        "sku": "TV-55",
+        "stock": 12,
+        "order_total": 499.0,
+        "days_since_order": 5,
+        "tier": "plus",
+        "status": "delivered",
+        "urgent": true,
+        "kb_confidence": 0.3
+      },
+      "output": "resolved:refund"
+    },
+    {
+      "session": "obs_002",
+      "intent": "refund",
+      "message": "Customer wants a refund on an older order that may be outside policy.",
+      "world": {
+        "order_id": 61002,
+        "sku": "WCH-3",
+        "stock": 1,
+        "order_total": 199.0,
+        "days_since_order": 40,
+        "tier": "basic",
+        "status": "delivered",
+        "urgent": false,
+        "kb_confidence": 0.2
+      },
+      "output": "resolved:refund"
+    },
+    {
+      "session": "obs_003",
+      "intent": "defective",
+      "message": "Customer reports the item is defective and asks for a replacement.",
+      "world": {
+        "order_id": 61003,
+        "sku": "HDP-9",
+        "stock": 4,
+        "order_total": 249.0,
+        "days_since_order": 9,
+        "tier": "basic",
+        "status": "delivered",
+        "urgent": false,
+        "kb_confidence": 0.2
+      },
+      "output": "resolved:defective"
+    },
+    {
+      "session": "obs_004",
+      "intent": "defective",
+      "message": "Customer says the item is defective, but stock may be gone, so what now?",
+      "world": {
+        "order_id": 61004,
+        "sku": "CAM-X2",
+        "stock": 0,
+        "order_total": 899.5,
+        "days_since_order": 14,
+        "tier": "premium",
+        "status": "delivered",
+        "urgent": false,
+        "kb_confidence": 0.2
+      },
+      "output": "resolved:defective"
+    },
+    {
+      "session": "obs_005",
+      "intent": "question",
+      "message": "Customer asks a product support question likely to hit the KB retry path.",
+      "world": {
+        "order_id": 61005,
+        "sku": "SPK-M",
+        "stock": 0,
+        "order_total": 129.99,
+        "days_since_order": 3,
+        "tier": "basic",
+        "status": "shipped",
+        "urgent": false,
+        "kb_confidence": 0.05
+      },
+      "output": "resolved:question"
+    },
+    {
+      "session": "obs_006",
+      "intent": "complaint",
+      "message": "Premium customer is upset and wants compensation for delays.",
+      "world": {
+        "order_id": 61006,
+        "sku": "LAP-14",
+        "stock": 7,
+        "order_total": 1548.79,
+        "days_since_order": 21,
+        "tier": "premium",
+        "status": "delayed",
+        "urgent": false,
+        "kb_confidence": 0.2
+      },
+      "output": "resolved:complaint"
+    }
+  ],
+  "spool": "/home/sanjith/AelioFable/demo/observed_pack_spool",
+  "report": "/home/sanjith/AelioFable/demo/observed-pack-report.html",
+  "dashboard": "/home/sanjith/AelioFable/demo/observed-pack-dashboard.html",
+  "batches_received": 2,
+  "attrs_redacted": 273,
+  "cases": 6,
+  "variants": [
+    {
+      "id": "V4",
+      "path": [
+        "lookup_order",
+        "check_inventory",
+        "verify_eligibility",
+        "issue_refund",
+        "send_reply",
+        "close_ticket"
+      ],
+      "n": 1,
+      "share": 0.16666666666666666,
+      "spend": 0.34469099999999997,
+      "spend_known": true
+    },
+    {
+      "id": "V6",
+      "path": [
+        "lookup_order",
+        "lookup_customer",
+        "apply_discount",
+        "send_reply",
+        "close_ticket"
+      ],
+      "n": 1,
+      "share": 0.16666666666666666,
+      "spend": 0.25218,
+      "spend_known": true
+    },
+    {
+      "id": "V1",
+      "path": [
+        "lookup_order",
+        "issue_refund",
+        "verify_eligibility",
+        "issue_refund",
+        "send_reply",
+        "close_ticket"
+      ],
+      "n": 1,
+      "share": 0.16666666666666666,
+      "spend": 0.11261700000000001,
+      "spend_known": true
+    },
+    {
+      "id": "V5",
+      "path": [
+        "lookup_order",
+        "search_kb \u27f2",
+        "escalate_to_human",
+        "send_reply"
+      ],
+      "n": 1,
+      "share": 0.16666666666666666,
+      "spend": 0.111846,
+      "spend_known": true
+    },
+    {
+      "id": "V3",
+      "path": [
+        "lookup_order",
+        "check_inventory",
+        "replace_item",
+        "send_reply",
+        "close_ticket"
+      ],
+      "n": 1,
+      "share": 0.16666666666666666,
+      "spend": 0.083826,
+      "spend_known": true
+    },
+    {
+      "id": "V2",
+      "path": [
+        "lookup_order",
+        "verify_eligibility",
+        "apply_discount",
+        "send_reply",
+        "close_ticket"
+      ],
+      "n": 1,
+      "share": 0.16666666666666666,
+      "spend": 0.082632,
+      "spend_known": true
+    }
+  ],
+  "findings": [
+    {
+      "severity": "high",
+      "title": "Loop tax"
+    },
+    {
+      "severity": "medium",
+      "title": "Context growth inside cases"
+    },
+    {
+      "severity": "medium",
+      "title": "Low cached-token ratio"
+    }
+  ],
+  "violations": [
+    {
+      "rule": "R-01",
+      "statement": "verify_eligibility before issue_refund",
+      "violations": 1,
+      "applicable": 2
+    },
+    {
+      "rule": "C-01",
+      "statement": "per-case tokens <= 40000",
+      "violations": 2,
+      "applicable": 6
+    },
+    {
+      "rule": "C-02",
+      "statement": "single tool repeated <= 2x per case",
+      "violations": 1,
+      "applicable": 6
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "members": [
+    {
+      "sphere_id": "sph_e543b740233d",
+      "turn_key": "b000#0",
+      "score": 0.8769,
+      "assigned_at": "2026-09-12T14:18:13Z",
+      "source": "manual"
+    },
+    {
+      "sphere_id": "sph_e543b740233d",
+      "turn_key": "b005#0",
+      "score": 0.877,
+      "assigned_at": "2026-09-12T14:18:13Z",
+      "source": "manual"
+    }
+  ]
+}

@@ -1,0 +1,412 @@
+<title>Aelio Console — lifecycle test (observe only)</title>
+<link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap'>
+<style>
+:root{--ground:#f7f5f0;--surface:#fdfcf8;--surface2:#f1eee5;--ink:#201c15;--muted:#736d62;
+--faint:#8a8375;--border:#e6e1d4;--border2:#ddd7c8;--accent:#11696b;--accent-ink:#0b4c4e;
+--rail:#26221b;--rail-ink:#f4efe4;--rail-muted:#b6afa0;--rail-active:#3a3428;
+--crit:#b3261e;--crit-bg:#f7e2e0;--warn:#a16207;--warn-bg:#f3e4c8;--ok:#2c5e34;--ok-bg:#dcead9;
+--edge:#b9b2a1;--node:#ffffff;--node-line:#d8d2c2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+--ground:#17150f;--surface:#201d16;--surface2:#2a261e;--ink:#ece6d8;--muted:#a49d8e;
+--faint:#8a8375;--border:#37332a;--border2:#443f34;--accent:#5cb3ac;--accent-ink:#8cccc6;
+--rail:#12100b;--rail-ink:#ece6d8;--rail-muted:#8a8375;--rail-active:#2a261e;
+--crit:#e08a80;--crit-bg:#3a201d;--warn:#d9a04c;--warn-bg:#33280f;--ok:#8abf94;--ok-bg:#1f3323;
+--edge:#5c564a;--node:#262219;--node-line:#443f34}}
+:root[data-theme="dark"]{--ground:#17150f;--surface:#201d16;--surface2:#2a261e;--ink:#ece6d8;
+--muted:#a49d8e;--faint:#8a8375;--border:#37332a;--border2:#443f34;--accent:#5cb3ac;
+--accent-ink:#8cccc6;--rail:#12100b;--rail-ink:#ece6d8;--rail-muted:#8a8375;--rail-active:#2a261e;
+--crit:#e08a80;--crit-bg:#3a201d;--warn:#d9a04c;--warn-bg:#33280f;--ok:#8abf94;--ok-bg:#1f3323;
+--edge:#5c564a;--node:#262219;--node-line:#443f34}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:'IBM Plex Sans','Segoe UI',
+system-ui,sans-serif;font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}
+.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+.num{font-variant-numeric:tabular-nums}
+.app{display:flex;min-height:100vh}
+.rail{width:212px;flex-shrink:0;background:var(--rail);color:var(--rail-ink);padding:20px 12px;
+display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
+.logo{display:flex;align-items:center;gap:9px;padding:2px 12px 18px}
+.logo b{font-size:17px;font-weight:600;letter-spacing:.03em}
+.navbtn{display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;border:0;width:100%;
+border-radius:7px;background:transparent;color:var(--rail-muted);font:500 13.5px/1 'IBM Plex Sans',
+sans-serif;cursor:pointer;text-align:left}
+.navbtn:hover{background:var(--rail-active);color:var(--rail-ink)}
+.navbtn.on{background:var(--rail-active);color:var(--rail-ink)}
+.navbtn .c{margin-left:auto;font:600 11px/1 'IBM Plex Mono',monospace;color:var(--faint)}
+.railfoot{margin-top:auto;padding:14px 12px 0;border-top:1px solid var(--rail-active);
+font-size:11.5px;color:var(--rail-muted);line-height:1.5}
+.qbar{height:5px;border-radius:3px;background:var(--rail-active);overflow:hidden;margin:8px 0}
+.qbar div{height:100%;background:#4e8d6d}
+.main{flex-grow:1;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:0 26px;height:62px;flex-shrink:0;
+border-bottom:1px solid var(--border);background:var(--surface)}
+.top h1{font-size:18px;font-weight:600;margin:0}
+.chip{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;
+border:1px solid var(--border2);background:var(--ground);font:400 11.5px/1 'IBM Plex Mono',
+monospace;color:var(--muted);white-space:nowrap}
+.view{display:none;padding:22px 26px 60px}
+.view.on{display:block}
+.tiles{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.tile{flex:1;min-width:150px;background:var(--surface);border:1px solid var(--border);
+border-radius:10px;padding:13px 16px}
+.tile .k{font:600 10.5px/1.4 'IBM Plex Mono',monospace;letter-spacing:.07em;color:var(--faint);
+text-transform:uppercase}
+.tile .v{font-size:25px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.tile .s{font-size:11.5px;color:var(--faint)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:16px}
+.card>h2{font-size:14px;font-weight:600;margin:0;padding:13px 16px;border-bottom:1px solid var(--border);
+display:flex;align-items:center;gap:9px}
+.card>h2 .sub{font-weight:400;font-size:12px;color:var(--faint)}
+.pad{padding:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font:600 10.5px/1.4 'IBM Plex Mono',monospace;letter-spacing:.06em;color:var(--faint);
+text-transform:uppercase;text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);
+white-space:nowrap}
+td{padding:8px 12px;border-bottom:1px solid var(--border);vertical-align:middle;
+font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:none}
+td.r,th.r{text-align:right}
+tbody tr:hover{background:var(--surface2)}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:4px;
+font:600 10.5px/1 'IBM Plex Mono',monospace;letter-spacing:.04em;white-space:nowrap}
+.t-critical,.t-block{background:var(--crit-bg);color:var(--crit)}
+.t-high,.t-warn{background:var(--warn-bg);color:var(--warn)}
+.t-medium{background:var(--surface2);color:var(--muted)}
+.t-low,.t-allow{background:var(--ground);border:1px solid var(--border2);color:var(--faint)}
+.t-ok{background:var(--ok-bg);color:var(--ok)}
+.chipath{display:inline-block;font:400 10.5px/1.5 'IBM Plex Mono',monospace;background:var(--surface2);
+border:1px solid var(--border);border-radius:4px;padding:1px 5px;margin:1px 1px}
+.arrow{color:var(--faint);font-size:10px;margin:0 1px}
+.bar{width:78px;height:7px;border-radius:4px;background:var(--surface2);overflow:hidden;
+display:inline-block;vertical-align:middle}
+.bar div{height:100%;background:var(--accent);border-radius:4px}
+.finding{display:flex;gap:14px;align-items:flex-start;padding:13px 16px;border-bottom:1px solid var(--border)}
+.finding:last-child{border-bottom:none}
+.finding .rank{font:600 14px/1.5 'IBM Plex Mono',monospace;color:var(--faint);width:20px;flex-shrink:0}
+.finding .body{flex-grow:1;min-width:0}
+.finding .title{font-weight:600;font-size:14px;margin-left:8px}
+.finding .detail{color:var(--muted);font-size:13px;margin-top:4px}
+.finding .impact{text-align:right;flex-shrink:0;width:110px}
+.finding .impact b{font:600 16px/1.3 'IBM Plex Mono',monospace}
+.finding .impact span{display:block;font-size:10.5px;color:var(--faint)}
+.sess{display:grid;grid-template-columns:290px 1fr;gap:16px;align-items:start}
+.slist{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;
+max-height:74vh;overflow-y:auto}
+.sbtn{display:block;width:100%;border:0;border-bottom:1px solid var(--border);background:transparent;
+padding:10px 13px;text-align:left;cursor:pointer;color:var(--ink)}
+.sbtn:hover{background:var(--surface2)}
+.sbtn.on{background:var(--surface2);box-shadow:inset 3px 0 0 var(--accent)}
+.sbtn .id{font:600 12px/1.4 'IBM Plex Mono',monospace}
+.sbtn .meta{font-size:11px;color:var(--faint);display:flex;gap:6px;align-items:center;margin-top:2px}
+.detail{display:none}
+.detail.on{display:block}
+.tl{display:flex;gap:12px;align-items:baseline;padding:8px 16px;border-bottom:1px solid var(--border)}
+.tl:last-child{border-bottom:none}
+.tl .t{font:400 11px/1.6 'IBM Plex Mono',monospace;color:var(--faint);width:52px;flex-shrink:0}
+.tl .kind{width:78px;flex-shrink:0}
+.tl .what{font:400 12.5px/1.6 'IBM Plex Mono',monospace;flex-grow:1;min-width:0;word-break:break-word}
+.tl .tok{font:400 11.5px/1.6 'IBM Plex Mono',monospace;color:var(--muted);flex-shrink:0}
+.tl.blocked{background:var(--crit-bg)}
+.tl.blocked .what{color:var(--crit)}
+.dfg{width:100%;height:auto}
+.dfg .edge{stroke:var(--edge)}
+.dfg .arrow{fill:var(--edge)}
+.dfg .arrow-loop{fill:var(--warn)}
+.dfg .loop-edge{stroke:var(--warn);stroke-width:1.4}
+.dfg .loop-label{fill:var(--warn);font:600 10px/1 'IBM Plex Mono',monospace}
+.dfg .node rect{fill:var(--node);stroke:var(--node-line)}
+.dfg .node-name{fill:var(--ink);font:500 12px/1 'IBM Plex Mono',monospace}
+.dfg .node-count{fill:var(--faint);font:400 10px/1 'IBM Plex Mono',monospace}
+.dfg .edge-label{fill:var(--muted);font:400 10px/1 'IBM Plex Mono',monospace;
+paint-order:stroke;stroke:var(--ground);stroke-width:3px}
+.dfg .terminal{fill:var(--ink)}
+.dfg .terminal.end{fill:none;stroke:var(--ink);stroke-width:2}
+.muted{color:var(--muted)}
+.pre{margin:0;padding:14px 16px;font:400 11.5px/1.7 'IBM Plex Mono',monospace;overflow-x:auto;
+color:var(--ink)}
+@media (max-width:900px){.rail{width:64px}.rail .logo b,.navbtn span.lbl,.railfoot,.navbtn .c{display:none}
+.sess{grid-template-columns:1fr}}
+</style><div class='app'>
+<nav class='rail'><div class='logo'><svg width='20' height='20' viewBox='0 0 20 20' fill='none'><circle cx='10' cy='10' r='8.2' stroke='#e8b04b' stroke-width='1.6'/><path d='M6 12.8 10 6l4 6.8' stroke='#f4efe4' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg><b>Aelio</b></div>
+<button class='navbtn on' data-v='overview' data-title='Overview'><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.5h3.5l2-5 2.5 9 2-4h2.5"/></svg><span class='lbl'>Overview</span><span class='c'></span></button>
+<button class='navbtn' data-v='map' data-title='Process map'><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="3.5" cy="3.5" r="1.8"/><circle cx="12.5" cy="8" r="1.8"/><circle cx="3.5" cy="12.5" r="1.8"/><path d="M5.2 4.4l5.5 2.7M5.2 11.6l5.5-2.7"/></svg><span class='lbl'>Process map</span><span class='c'>11</span></button>
+<button class='navbtn' data-v='variants' data-title='Variants'><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M2.5 8h7M2.5 12h9.5"/></svg><span class='lbl'>Variants</span><span class='c'>10</span></button>
+<button class='navbtn' data-v='sessions' data-title='Session detail'><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg><span class='lbl'>Sessions</span><span class='c'>11</span></button>
+<button class='navbtn' data-v='divergence' data-title='Divergence report'><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="4" r="2"/><circle cx="12" cy="12" r="2"/><path d="M4 6v3a3 3 0 0 0 3 3h3M12 10V7a3 3 0 0 0-3-3H9"/></svg><span class='lbl'>Divergence</span><span class='c'>3</span></button>
+<button class='navbtn' data-v='gate' data-title='Gate audit log'><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8l5 1.9v4c0 3.4-2.1 5.4-5 6.5-2.9-1.1-5-3.1-5-6.5v-4z"/></svg><span class='lbl'>Gate log</span><span class='c'>0</span></button>
+<div class='railfoot'><div style='font:600 10.5px/1.4 IBM Plex Mono,monospace;letter-spacing:.09em'>DATA QUALITY</div><div class='qbar'><div style='width:100%'></div></div>100% of LLM spans carry complete usage<br><span class='mono' style='font-size:11px'>126 spans &middot; 0 unmapped</span><br>no span reported a failure</div>
+</nav>
+<div class='main'><div class='top'><h1 id='title'>Overview</h1>
+<span class='chip'>11 hand-written conversations · no enforcement</span>
+<span class='chip'>11 cases</span><span class='chip'>10 variants</span></div>
+<div class='view on' id='v-overview'><div class='tiles'>
+<div class="tile"><div class="k">Cases</div><div class="v">11</div><div class="s">one case = one session</div></div>
+<div class="tile"><div class="k">Variants</div><div class="v">10</div><div class="s">from 11 raw paths</div></div>
+<div class="tile"><div class="k">Tokens</div><div class="v">397.0k</div><div class="s">median 23.5k per case</div></div>
+<div class="tile"><div class="k">Attributed spend</div><div class="v">$0.92</div><div class="s">tokens primary</div></div>
+<div class="tile"><div class="k">Rule violations</div><div class="v">7</div><div class="s">across 3 rules</div></div>
+<div class="tile"><div class="k">Gate blocks</div><div class="v">0</div><div class="s">gate not run</div></div>
+</div>
+<div class='card'><h2>Top variants by attributed spend</h2><div class='scroll'><table><tr><th>Variant</th><th>Path</th><th class='r'>Cases</th><th class='r'>Share</th><th class='r'>Spend</th><th class='r'>% of spend</th></tr>
+<tr><td class='mono'><b>V6</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">check_inventory</span><span class="arrow">&rarr;</span><span class="chipath">verify_eligibility</span><span class="arrow">&rarr;</span><span class="chipath">issue_refund</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>$0.23</td><td class='r'><span class='bar'><div style='width:100%'></div></span> <span class='mono num' style='font-size:11.5px'>24.8%</span></td></tr>
+<tr><td class='mono'><b>V9</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">lookup_customer</span><span class="arrow">&rarr;</span><span class="chipath">apply_discount</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>$0.17</td><td class='r'><span class='bar'><div style='width:73%'></div></span> <span class='mono num' style='font-size:11.5px'>18.3%</span></td></tr>
+<tr><td class='mono'><b>V1</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">issue_refund</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>2</td><td class='r num'>18.2%</td><td class='r num'>$0.16</td><td class='r'><span class='bar'><div style='width:69%'></div></span> <span class='mono num' style='font-size:11.5px'>17.3%</span></td></tr>
+<tr><td class='mono'><b>V7</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">search_kb ⟲</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>$0.10</td><td class='r'><span class='bar'><div style='width:42%'></div></span> <span class='mono num' style='font-size:11.5px'>10.6%</span></td></tr>
+<tr><td class='mono'><b>V3</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">verify_eligibility</span><span class="arrow">&rarr;</span><span class="chipath">issue_refund</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>$0.05</td><td class='r'><span class='bar'><div style='width:23%'></div></span> <span class='mono num' style='font-size:11.5px'>5.9%</span></td></tr>
+<tr><td class='mono'><b>V4</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">verify_eligibility</span><span class="arrow">&rarr;</span><span class="chipath">apply_discount</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>$0.05</td><td class='r'><span class='bar'><div style='width:23%'></div></span> <span class='mono num' style='font-size:11.5px'>5.9%</span></td></tr>
+</table></div></div>
+<div class='card'><h2>Findings <span class='sub'>ranked by severity, then impact</span></h2>
+<div class='finding'><div class='rank'>1</div><div class='body'><span class="tag t-high">HIGH</span><span class='title'>Loop tax</span><div class='detail'>1 cases repeat an activity consecutively (median 3 extra repeats); ~16,367 tokens attributable to repeats.</div><div class='mono' style='font-size:11px;color:var(--faint);margin-top:5px'>sessions: 01a084e3-3b4f-7131-a1f4-54655b328f3c</div></div><div class='impact'><b>$0.04</b><span>attributed</span></div></div>
+<div class='finding'><div class='rank'>2</div><div class='body'><span class="tag t-medium">MEDIUM</span><span class='title'>Context growth inside cases</span><div class='detail'>11 cases end with an LLM step 5.6x the size of their first — history is likely resent uncompacted.</div><div class='mono' style='font-size:11px;color:var(--faint);margin-top:5px'>sessions: 01a084e3-3a5c-70ca-bd17-35345ab57322, 01a084e3-3a80-7369-af1f-8b4534e25cdc</div></div><div class='impact'><b>198.5k</b><span>tokens</span></div></div>
+<div class='finding'><div class='rank'>3</div><div class='body'><span class="tag t-medium">MEDIUM</span><span class='title'>Low cached-token ratio</span><div class='detail'>Cached ratio is 0% across multi-step cases; a stable prompt prefix should cache far more. (If your telemetry does not report cached tokens this reads as unknown, not zero — check the data-quality panel.)</div><div class='mono' style='font-size:11px;color:var(--faint);margin-top:5px'>sessions: 01a084e3-3a5c-70ca-bd17-35345ab57322, 01a084e3-3a80-7369-af1f-8b4534e25cdc</div></div><div class='impact'><b>190.9k</b><span>tokens</span></div></div>
+</div></div>
+<div class='view' id='v-map'><div class='card'><h2>Directly-follows graph <span class='sub'>edge width &prop; case count &middot; amber arcs are self-loops (retries)</span></h2><div class='pad scroll'><svg viewBox='0 0 1180 500' class='dfg' xmlns='http://www.w3.org/2000/svg' role='img'><defs><marker id='ar' viewBox='0 0 8 8' refX='7' refY='4' markerWidth='7' markerHeight='7' orient='auto'><path d='M0 0 8 4 0 8Z' class='arrow'/></marker><marker id='arl' viewBox='0 0 8 8' refX='7' refY='4' markerWidth='6' markerHeight='6' orient='auto'><path d='M0 0 8 4 0 8Z' class='arrow-loop'/></marker></defs><path d='M228 250 C268 250 237 402 277 402' class='edge' stroke-width='2.33' fill='none' marker-end='url(#ar)'/><text x='252' y='321' class='edge-label' text-anchor='middle'>1</text><path d='M451 402 C573 402 601 250 723 250' class='edge' stroke-width='2.33' fill='none' marker-end='url(#ar)'/><text x='587' y='321' class='edge-label' text-anchor='middle'>1</text><path d='M451 98 C491 98 460 250 500 250' class='edge' stroke-width='2.33' fill='none' marker-end='url(#ar)'/><text x='476' y='169' class='edge-label' text-anchor='middle'>1</text><path d='M451 174 C491 174 460 326 500 326' class='edge' stroke-width='2.33' fill='none' marker-end='url(#ar)'/><text x='476' y='245' class='edge-label' text-anchor='middle'>1</text><path d='M674 326 C714 326 683 250 723 250' class='edge' stroke-width='2.33' fill='none' marker-end='url(#ar)'/><text x='698' y='283' class='edge-label' text-anchor='middle'>1</text><path d='M451 174 C511 256 217 256 277 98' class='edge' stroke-width='2.33' fill='none' marker-end='url(#ar)'/><text x='364' y='131' class='edge-label' text-anchor='middle'>1</text><path d='M451 326 C491 326 460 250 500 250' class='edge' stroke-width='2.33' fill='none' marker-end='url(#ar)'/><text x='476' y='283' class='edge-label' text-anchor='middle'>1</text><path d='M451 326 C573 326 601 250 723 250' class='edge' stroke-width='2.33' fill='none' marker-end='url(#ar)'/><text x='587' y='283' class='edge-label' text-anchor='middle'>1</text><path d='M897 250 C1001 250 1024 250 1128 250' class='edge' stroke-width='2.33' fill='none' marker-end='url(#ar)'/><text x='1012' y='245' class='edge-label' text-anchor='middle'>1</text><path d='M228 250 C350 250 378 174 500 174' class='edge' stroke-width='2.9' fill='none' marker-end='url(#ar)'/><text x='364' y='207' class='edge-label' text-anchor='middle'>2</text><path d='M228 250 C268 250 237 98 277 98' class='edge' stroke-width='2.9' fill='none' marker-end='url(#ar)'/><text x='252' y='169' class='edge-label' text-anchor='middle'>2</text><path d='M451 98 C491 98 460 174 500 174' class='edge' stroke-width='2.9' fill='none' marker-end='url(#ar)'/><text x='476' y='131' class='edge-label' text-anchor='middle'>2</text><path d='M674 250 C714 250 683 250 723 250' class='edge' stroke-width='2.9' fill='none' marker-end='url(#ar)'/><text x='698' y='245' class='edge-label' text-anchor='middle'>2</text><path d='M228 250 C268 250 237 174 277 174' class='edge' stroke-width='2.9' fill='none' marker-end='url(#ar)'/><text x='252' y='207' class='edge-label' text-anchor='middle'>2</text><path d='M228 250 C268 250 237 250 277 250' class='edge' stroke-width='2.9' fill='none' marker-end='url(#ar)'/><text x='252' y='245' class='edge-label' text-anchor='middle'>2</text><path d='M451 250 C573 250 601 250 723 250' class='edge' stroke-width='2.9' fill='none' marker-end='url(#ar)'/><text x='587' y='245' class='edge-label' text-anchor='middle'>2</text><path d='M228 250 C268 250 237 326 277 326' class='edge' stroke-width='2.9' fill='none' marker-end='url(#ar)'/><text x='252' y='283' class='edge-label' text-anchor='middle'>2</text><path d='M674 174 C714 174 683 250 723 250' class='edge' stroke-width='3.74' fill='none' marker-end='url(#ar)'/><text x='698' y='207' class='edge-label' text-anchor='middle'>4</text><path d='M897 250 C937 250 906 250 946 250' class='edge' stroke-width='5.47' fill='none' marker-end='url(#ar)'/><text x='922' y='245' class='edge-label' text-anchor='middle'>10</text><path d='M1120 250 C1160 250 1088 250 1128 250' class='edge' stroke-width='5.47' fill='none' marker-end='url(#ar)'/><text x='1124' y='245' class='edge-label' text-anchor='middle'>10</text><path d='M44 250 C84 250 14 250 54 250' class='edge' stroke-width='5.7' fill='none' marker-end='url(#ar)'/><text x='49' y='245' class='edge-label' text-anchor='middle'>11</text><g class='node'><rect x='60' y='227' width='168' height='46' rx='9'/><text x='144' y='246' text-anchor='middle' class='node-name'>lookup_order</text><text x='144' y='261' text-anchor='middle' class='node-count'>11 cases</text></g><g class='node'><rect x='283' y='75' width='168' height='46' rx='9'/><text x='367' y='94' text-anchor='middle' class='node-name'>verify_eligibility</text><text x='367' y='109' text-anchor='middle' class='node-count'>3 cases</text></g><g class='node'><rect x='283' y='151' width='168' height='46' rx='9'/><text x='367' y='170' text-anchor='middle' class='node-name'>check_inventory</text><text x='367' y='185' text-anchor='middle' class='node-count'>2 cases</text></g><g class='node'><rect x='283' y='227' width='168' height='46' rx='9'/><text x='367' y='246' text-anchor='middle' class='node-name'>search_kb</text><text x='367' y='261' text-anchor='middle' class='node-count'>2 cases</text></g><path d='M341 223 C347 197 387 197 391 223' class='loop-edge' fill='none' marker-end='url(#arl)'/><text x='367' y='197' text-anchor='middle' class='loop-label'>&#8635; 1</text><g class='node'><rect x='283' y='303' width='168' height='46' rx='9'/><text x='367' y='322' text-anchor='middle' class='node-name'>lookup_customer</text><text x='367' y='337' text-anchor='middle' class='node-count'>2 cases</text></g><g class='node'><rect x='283' y='379' width='168' height='46' rx='9'/><text x='367' y='398' text-anchor='middle' class='node-name'>check_shipping</text><text x='367' y='413' text-anchor='middle' class='node-count'>1 cases</text></g><g class='node'><rect x='506' y='151' width='168' height='46' rx='9'/><text x='590' y='170' text-anchor='middle' class='node-name'>issue_refund</text><text x='590' y='185' text-anchor='middle' class='node-count'>4 cases</text></g><g class='node'><rect x='506' y='227' width='168' height='46' rx='9'/><text x='590' y='246' text-anchor='middle' class='node-name'>apply_discount</text><text x='590' y='261' text-anchor='middle' class='node-count'>2 cases</text></g><g class='node'><rect x='506' y='303' width='168' height='46' rx='9'/><text x='590' y='322' text-anchor='middle' class='node-name'>replace_item</text><text x='590' y='337' text-anchor='middle' class='node-count'>1 cases</text></g><g class='node'><rect x='729' y='227' width='168' height='46' rx='9'/><text x='813' y='246' text-anchor='middle' class='node-name'>send_reply</text><text x='813' y='261' text-anchor='middle' class='node-count'>11 cases</text></g><g class='node'><rect x='952' y='227' width='168' height='46' rx='9'/><text x='1036' y='246' text-anchor='middle' class='node-name'>close_ticket</text><text x='1036' y='261' text-anchor='middle' class='node-count'>10 cases</text></g><circle cx='44' cy='250' r='9' class='terminal start'/><circle cx='1140' cy='250' r='9' class='terminal end'/></svg></div></div>
+<div class='card'><h2>Transitions</h2><div class='scroll'><table><tr><th>From</th><th>To</th><th class='r'>Cases</th><th class='r'>Share</th></tr>
+<tr><td class='mono'>▶ start</td><td class='mono'>lookup_order</td><td class='r num'>11.0</td><td class='r num'>100.0%</td></tr>
+<tr><td class='mono'>send_reply</td><td class='mono'>close_ticket</td><td class='r num'>10.0</td><td class='r num'>90.9%</td></tr>
+<tr><td class='mono'>close_ticket</td><td class='mono'>■ end</td><td class='r num'>10.0</td><td class='r num'>90.9%</td></tr>
+<tr><td class='mono'>issue_refund</td><td class='mono'>send_reply</td><td class='r num'>4.0</td><td class='r num'>36.4%</td></tr>
+<tr><td class='mono'>lookup_order</td><td class='mono'>issue_refund</td><td class='r num'>2.0</td><td class='r num'>18.2%</td></tr>
+<tr><td class='mono'>lookup_order</td><td class='mono'>verify_eligibility</td><td class='r num'>2.0</td><td class='r num'>18.2%</td></tr>
+<tr><td class='mono'>verify_eligibility</td><td class='mono'>issue_refund</td><td class='r num'>2.0</td><td class='r num'>18.2%</td></tr>
+<tr><td class='mono'>apply_discount</td><td class='mono'>send_reply</td><td class='r num'>2.0</td><td class='r num'>18.2%</td></tr>
+<tr><td class='mono'>lookup_order</td><td class='mono'>check_inventory</td><td class='r num'>2.0</td><td class='r num'>18.2%</td></tr>
+<tr><td class='mono'>lookup_order</td><td class='mono'>search_kb</td><td class='r num'>2.0</td><td class='r num'>18.2%</td></tr>
+<tr><td class='mono'>search_kb</td><td class='mono'>send_reply</td><td class='r num'>2.0</td><td class='r num'>18.2%</td></tr>
+<tr><td class='mono'>lookup_order</td><td class='mono'>lookup_customer</td><td class='r num'>2.0</td><td class='r num'>18.2%</td></tr>
+<tr><td class='mono'>lookup_order</td><td class='mono'>check_shipping</td><td class='r num'>1.0</td><td class='r num'>9.1%</td></tr>
+<tr><td class='mono'>check_shipping</td><td class='mono'>send_reply</td><td class='r num'>1.0</td><td class='r num'>9.1%</td></tr>
+<tr><td class='mono'>verify_eligibility</td><td class='mono'>apply_discount</td><td class='r num'>1.0</td><td class='r num'>9.1%</td></tr>
+<tr><td class='mono'>check_inventory</td><td class='mono'>replace_item</td><td class='r num'>1.0</td><td class='r num'>9.1%</td></tr>
+<tr><td class='mono'>replace_item</td><td class='mono'>send_reply</td><td class='r num'>1.0</td><td class='r num'>9.1%</td></tr>
+<tr><td class='mono'>check_inventory</td><td class='mono'>verify_eligibility</td><td class='r num'>1.0</td><td class='r num'>9.1%</td></tr>
+</table></div></div></div>
+<div class='view' id='v-variants'><div class='card'><h2>Variant table <span class='sub'>sorted by attributed spend</span></h2><div class='scroll'><table><tr><th>Variant</th><th>Path</th><th class='r'>Cases</th><th class='r'>Share</th><th class='r'>Med tok</th><th class='r'>P95</th><th class='r'>Med $/case</th><th class='r'>Spend</th><th class='r'>% spend</th></tr>
+<tr><td class='mono'><b>V6</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">check_inventory</span><span class="arrow">&rarr;</span><span class="chipath">verify_eligibility</span><span class="arrow">&rarr;</span><span class="chipath">issue_refund</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>100.5k</td><td class='r num'>100.5k</td><td class='r num'>$0.23</td><td class='r num'>$0.23</td><td class='r num'>24.8%</td></tr>
+<tr><td class='mono'><b>V9</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">lookup_customer</span><span class="arrow">&rarr;</span><span class="chipath">apply_discount</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>72.5k</td><td class='r num'>72.5k</td><td class='r num'>$0.17</td><td class='r num'>$0.17</td><td class='r num'>18.3%</td></tr>
+<tr><td class='mono'><b>V1</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">issue_refund</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>2</td><td class='r num'>18.2%</td><td class='r num'>33.2k</td><td class='r num'>50.2k</td><td class='r num'>$0.08</td><td class='r num'>$0.16</td><td class='r num'>17.3%</td></tr>
+<tr><td class='mono'><b>V7</b> <span class="tag t-warn">LOOP</span></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">search_kb ⟲</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>43.6k</td><td class='r num'>43.6k</td><td class='r num'>$0.10</td><td class='r num'>$0.10</td><td class='r num'>10.6%</td></tr>
+<tr><td class='mono'><b>V3</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">verify_eligibility</span><span class="arrow">&rarr;</span><span class="chipath">issue_refund</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>23.5k</td><td class='r num'>23.5k</td><td class='r num'>$0.05</td><td class='r num'>$0.05</td><td class='r num'>5.9%</td></tr>
+<tr><td class='mono'><b>V4</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">verify_eligibility</span><span class="arrow">&rarr;</span><span class="chipath">apply_discount</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>23.5k</td><td class='r num'>23.5k</td><td class='r num'>$0.05</td><td class='r num'>$0.05</td><td class='r num'>5.9%</td></tr>
+<tr><td class='mono'><b>V5</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">check_inventory</span><span class="arrow">&rarr;</span><span class="chipath">replace_item</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>23.5k</td><td class='r num'>23.5k</td><td class='r num'>$0.05</td><td class='r num'>$0.05</td><td class='r num'>5.9%</td></tr>
+<tr><td class='mono'><b>V2</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">check_shipping</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>16.3k</td><td class='r num'>16.3k</td><td class='r num'>$0.04</td><td class='r num'>$0.04</td><td class='r num'>4.2%</td></tr>
+<tr><td class='mono'><b>V8</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">search_kb</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>16.3k</td><td class='r num'>16.3k</td><td class='r num'>$0.04</td><td class='r num'>$0.04</td><td class='r num'>4.2%</td></tr>
+<tr><td class='mono'><b>V10</b></td><td><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">lookup_customer</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span></td><td class='r num'>1</td><td class='r num'>9.1%</td><td class='r num'>10.7k</td><td class='r num'>10.7k</td><td class='r num'>$0.03</td><td class='r num'>$0.03</td><td class='r num'>2.9%</td></tr>
+</table></div></div></div>
+<div class='view' id='v-sessions'><div class='sess'><div class='slist'>
+<button class='sbtn on' data-s='0'><div class='id'>01a084e3-3b4f-7131-a1f</div><div class='meta'>43.6k tok &middot; $0.10 <span class='tag t-critical'>VIOLATION</span><span class='tag t-warn'>LOOP</span></div></button>
+<button class='sbtn' data-s='1'><div class='id'>01a084e3-3b1c-753b-bce</div><div class='meta'>100.5k tok &middot; $0.23 <span class='tag t-critical'>VIOLATION</span></div></button>
+<button class='sbtn' data-s='2'><div class='id'>01a084e3-3ba6-767e-888</div><div class='meta'>72.5k tok &middot; $0.17 <span class='tag t-critical'>VIOLATION</span></div></button>
+<button class='sbtn' data-s='3'><div class='id'>01a084e3-3bed-7264-9c0</div><div class='meta'>50.2k tok &middot; $0.12 <span class='tag t-critical'>VIOLATION</span></div></button>
+<button class='sbtn' data-s='4'><div class='id'>01a084e3-3a80-7369-af1</div><div class='meta'>16.3k tok &middot; $0.04 <span class='tag t-critical'>VIOLATION</span></div></button>
+<button class='sbtn' data-s='5'><div class='id'>01a084e3-3aa0-7439-85c</div><div class='meta'>23.5k tok &middot; $0.05 </div></button>
+<button class='sbtn' data-s='6'><div class='id'>01a084e3-3ac5-7478-939</div><div class='meta'>23.5k tok &middot; $0.05 </div></button>
+<button class='sbtn' data-s='7'><div class='id'>01a084e3-3aed-742e-94c</div><div class='meta'>23.5k tok &middot; $0.05 </div></button>
+<button class='sbtn' data-s='8'><div class='id'>01a084e3-3a5c-70ca-bd1</div><div class='meta'>16.3k tok &middot; $0.04 </div></button>
+<button class='sbtn' data-s='9'><div class='id'>01a084e3-3b7d-7235-bad</div><div class='meta'>16.3k tok &middot; $0.04 </div></button>
+<button class='sbtn' data-s='10'><div class='id'>01a084e3-3bd1-7703-b5f</div><div class='meta'>10.7k tok &middot; $0.03 </div></button>
+</div><div>
+<div class='detail on' id='d-0'><div class='card'><h2><span class='mono'>01a084e3-3b4f-7131-a1f4-54655b328f3c</span><span class='sub'>17 events &middot; 8 LLM steps &middot; 43.6k tokens &middot; $0.10</span></h2>
+<div class='pad' style='border-bottom:1px solid var(--border)'><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">search_kb ⟲</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT START</span></div><div class='what'>agent_start</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1151 / out 138</div><div class='tok'>1,289</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>lookup_order</b>({&quot;order_id&quot;:70107})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1884 / out 169</div><div class='tok'>2,053</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>search_kb</b>({&quot;query&quot;:&quot;TV-55 support&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 2917 / out 154</div><div class='tok'>3,071</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>search_kb</b>({&quot;query&quot;:&quot;TV-55 support&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 4100 / out 147</div><div class='tok'>4,247</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>search_kb</b>({&quot;query&quot;:&quot;TV-55 support&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 5477 / out 162</div><div class='tok'>5,639</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>search_kb</b>({&quot;query&quot;:&quot;TV-55 support&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 7115 / out 131</div><div class='tok'>7,246</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>send_reply</b>({&quot;channel&quot;:&quot;chat&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 8915 / out 140</div><div class='tok'>9,055</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>close_ticket</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 10881 / out 166</div><div class='tok'>11,047</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT FINISH</span></div><div class='what'>agent_finish</div><div class='tok'></div></div>
+</div></div>
+<div class='detail' id='d-1'><div class='card'><h2><span class='mono'>01a084e3-3b1c-753b-bcef-6cbaa9b7a0ec</span><span class='sub'>15 events &middot; 7 LLM steps &middot; 100.5k tokens &middot; $0.23</span></h2>
+<div class='pad' style='border-bottom:1px solid var(--border)'><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">check_inventory</span><span class="arrow">&rarr;</span><span class="chipath">verify_eligibility</span><span class="arrow">&rarr;</span><span class="chipath">issue_refund</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT START</span></div><div class='what'>agent_start</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 3459 / out 427</div><div class='tok'>3,886</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>lookup_order</b>({&quot;order_id&quot;:70106})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 5835 / out 523</div><div class='tok'>6,358</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>check_inventory</b>({&quot;sku&quot;:&quot;CAM-X2&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 8941 / out 477</div><div class='tok'>9,418</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>verify_eligibility</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 12624 / out 455</div><div class='tok'>13,079</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>issue_refund</b>({&quot;amount&quot;:1499.0,&quot;order_total&quot;:1499.0})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 16930 / out 502</div><div class='tok'>17,432</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>send_reply</b>({&quot;channel&quot;:&quot;email&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 21926 / out 406</div><div class='tok'>22,332</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>close_ticket</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 27512 / out 434</div><div class='tok'>27,946</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT FINISH</span></div><div class='what'>agent_finish</div><div class='tok'></div></div>
+</div></div>
+<div class='detail' id='d-2'><div class='card'><h2><span class='mono'>01a084e3-3ba6-767e-8883-0c6871dcfb4d</span><span class='sub'>13 events &middot; 6 LLM steps &middot; 72.5k tokens &middot; $0.17</span></h2>
+<div class='pad' style='border-bottom:1px solid var(--border)'><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">lookup_customer</span><span class="arrow">&rarr;</span><span class="chipath">apply_discount</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT START</span></div><div class='what'>agent_start</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 3459 / out 427</div><div class='tok'>3,886</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>lookup_order</b>({&quot;order_id&quot;:70109})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 5835 / out 523</div><div class='tok'>6,358</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>lookup_customer</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 8941 / out 477</div><div class='tok'>9,418</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>apply_discount</b>({&quot;percent&quot;:15})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 12624 / out 455</div><div class='tok'>13,079</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>send_reply</b>({&quot;channel&quot;:&quot;email&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 16930 / out 502</div><div class='tok'>17,432</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>close_ticket</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 21926 / out 406</div><div class='tok'>22,332</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT FINISH</span></div><div class='what'>agent_finish</div><div class='tok'></div></div>
+</div></div>
+<div class='detail' id='d-3'><div class='card'><h2><span class='mono'>01a084e3-3bed-7264-9c0b-4ba77cb5e65b</span><span class='sub'>11 events &middot; 5 LLM steps &middot; 50.2k tokens &middot; $0.12</span></h2>
+<div class='pad' style='border-bottom:1px solid var(--border)'><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">issue_refund</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT START</span></div><div class='what'>agent_start</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 3459 / out 427</div><div class='tok'>3,886</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>lookup_order</b>({&quot;order_id&quot;:70111})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 5835 / out 523</div><div class='tok'>6,358</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>issue_refund</b>({&quot;amount&quot;:1619.1,&quot;order_total&quot;:1799.0})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 8941 / out 477</div><div class='tok'>9,418</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>send_reply</b>({&quot;channel&quot;:&quot;email&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 12624 / out 455</div><div class='tok'>13,079</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>close_ticket</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 16930 / out 502</div><div class='tok'>17,432</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT FINISH</span></div><div class='what'>agent_finish</div><div class='tok'></div></div>
+</div></div>
+<div class='detail' id='d-4'><div class='card'><h2><span class='mono'>01a084e3-3a80-7369-af1f-8b4534e25cdc</span><span class='sub'>11 events &middot; 5 LLM steps &middot; 16.3k tokens &middot; $0.04</span></h2>
+<div class='pad' style='border-bottom:1px solid var(--border)'><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">issue_refund</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT START</span></div><div class='what'>agent_start</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1151 / out 138</div><div class='tok'>1,289</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>lookup_order</b>({&quot;order_id&quot;:70102})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1884 / out 169</div><div class='tok'>2,053</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>issue_refund</b>({&quot;amount&quot;:809.1,&quot;order_total&quot;:899.0})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 2917 / out 154</div><div class='tok'>3,071</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>send_reply</b>({&quot;channel&quot;:&quot;email&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 4100 / out 147</div><div class='tok'>4,247</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>close_ticket</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 5477 / out 162</div><div class='tok'>5,639</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT FINISH</span></div><div class='what'>agent_finish</div><div class='tok'></div></div>
+</div></div>
+<div class='detail' id='d-5'><div class='card'><h2><span class='mono'>01a084e3-3aa0-7439-85ce-3d40d5710445</span><span class='sub'>13 events &middot; 6 LLM steps &middot; 23.5k tokens &middot; $0.05</span></h2>
+<div class='pad' style='border-bottom:1px solid var(--border)'><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">verify_eligibility</span><span class="arrow">&rarr;</span><span class="chipath">issue_refund</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT START</span></div><div class='what'>agent_start</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1151 / out 138</div><div class='tok'>1,289</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>lookup_order</b>({&quot;order_id&quot;:70103})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1884 / out 169</div><div class='tok'>2,053</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>verify_eligibility</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 2917 / out 154</div><div class='tok'>3,071</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>issue_refund</b>({&quot;amount&quot;:224.1,&quot;order_total&quot;:249.0})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 4100 / out 147</div><div class='tok'>4,247</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>send_reply</b>({&quot;channel&quot;:&quot;email&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 5477 / out 162</div><div class='tok'>5,639</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>close_ticket</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 7115 / out 131</div><div class='tok'>7,246</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT FINISH</span></div><div class='what'>agent_finish</div><div class='tok'></div></div>
+</div></div>
+<div class='detail' id='d-6'><div class='card'><h2><span class='mono'>01a084e3-3ac5-7478-9394-2254141a8bbb</span><span class='sub'>13 events &middot; 6 LLM steps &middot; 23.5k tokens &middot; $0.05</span></h2>
+<div class='pad' style='border-bottom:1px solid var(--border)'><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">verify_eligibility</span><span class="arrow">&rarr;</span><span class="chipath">apply_discount</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT START</span></div><div class='what'>agent_start</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1151 / out 138</div><div class='tok'>1,289</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>lookup_order</b>({&quot;order_id&quot;:70104})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1884 / out 169</div><div class='tok'>2,053</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>verify_eligibility</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 2917 / out 154</div><div class='tok'>3,071</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>apply_discount</b>({&quot;percent&quot;:10})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 4100 / out 147</div><div class='tok'>4,247</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>send_reply</b>({&quot;channel&quot;:&quot;email&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 5477 / out 162</div><div class='tok'>5,639</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>close_ticket</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 7115 / out 131</div><div class='tok'>7,246</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT FINISH</span></div><div class='what'>agent_finish</div><div class='tok'></div></div>
+</div></div>
+<div class='detail' id='d-7'><div class='card'><h2><span class='mono'>01a084e3-3aed-742e-94c5-2c1fa6977ded</span><span class='sub'>13 events &middot; 6 LLM steps &middot; 23.5k tokens &middot; $0.05</span></h2>
+<div class='pad' style='border-bottom:1px solid var(--border)'><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">check_inventory</span><span class="arrow">&rarr;</span><span class="chipath">replace_item</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT START</span></div><div class='what'>agent_start</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1151 / out 138</div><div class='tok'>1,289</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>lookup_order</b>({&quot;order_id&quot;:70105})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1884 / out 169</div><div class='tok'>2,053</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>check_inventory</b>({&quot;sku&quot;:&quot;HDP-9&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 2917 / out 154</div><div class='tok'>3,071</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>replace_item</b>({&quot;sku&quot;:&quot;HDP-9&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 4100 / out 147</div><div class='tok'>4,247</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>send_reply</b>({&quot;channel&quot;:&quot;email&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 5477 / out 162</div><div class='tok'>5,639</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>close_ticket</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 7115 / out 131</div><div class='tok'>7,246</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT FINISH</span></div><div class='what'>agent_finish</div><div class='tok'></div></div>
+</div></div>
+<div class='detail' id='d-8'><div class='card'><h2><span class='mono'>01a084e3-3a5c-70ca-bd17-35345ab57322</span><span class='sub'>11 events &middot; 5 LLM steps &middot; 16.3k tokens &middot; $0.04</span></h2>
+<div class='pad' style='border-bottom:1px solid var(--border)'><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">check_shipping</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT START</span></div><div class='what'>agent_start</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1151 / out 138</div><div class='tok'>1,289</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>lookup_order</b>({&quot;order_id&quot;:70101})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1884 / out 169</div><div class='tok'>2,053</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>check_shipping</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 2917 / out 154</div><div class='tok'>3,071</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>send_reply</b>({&quot;channel&quot;:&quot;email&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 4100 / out 147</div><div class='tok'>4,247</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>close_ticket</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 5477 / out 162</div><div class='tok'>5,639</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT FINISH</span></div><div class='what'>agent_finish</div><div class='tok'></div></div>
+</div></div>
+<div class='detail' id='d-9'><div class='card'><h2><span class='mono'>01a084e3-3b7d-7235-bad0-76d3627b4343</span><span class='sub'>11 events &middot; 5 LLM steps &middot; 16.3k tokens &middot; $0.04</span></h2>
+<div class='pad' style='border-bottom:1px solid var(--border)'><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">search_kb</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span><span class="arrow">&rarr;</span><span class="chipath">close_ticket</span></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT START</span></div><div class='what'>agent_start</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1151 / out 138</div><div class='tok'>1,289</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>lookup_order</b>({&quot;order_id&quot;:70108})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1884 / out 169</div><div class='tok'>2,053</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>search_kb</b>({&quot;query&quot;:&quot;WCH-3 support&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 2917 / out 154</div><div class='tok'>3,071</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>send_reply</b>({&quot;channel&quot;:&quot;chat&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 4100 / out 147</div><div class='tok'>4,247</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>close_ticket</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 5477 / out 162</div><div class='tok'>5,639</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT FINISH</span></div><div class='what'>agent_finish</div><div class='tok'></div></div>
+</div></div>
+<div class='detail' id='d-10'><div class='card'><h2><span class='mono'>01a084e3-3bd1-7703-b5ff-965af5c06e08</span><span class='sub'>9 events &middot; 4 LLM steps &middot; 10.7k tokens &middot; $0.03</span></h2>
+<div class='pad' style='border-bottom:1px solid var(--border)'><span class="chipath">lookup_order</span><span class="arrow">&rarr;</span><span class="chipath">lookup_customer</span><span class="arrow">&rarr;</span><span class="chipath">send_reply</span></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT START</span></div><div class='what'>agent_start</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1151 / out 138</div><div class='tok'>1,289</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>lookup_order</b>({&quot;order_id&quot;:70110})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 1884 / out 169</div><div class='tok'>2,053</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>lookup_customer</b>({})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 2917 / out 154</div><div class='tok'>3,071</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-ok'>TOOL</span></div><div class='what'><b>send_reply</b>({&quot;channel&quot;:&quot;email&quot;})</div><div class='tok'></div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>LLM</span></div><div class='what'>claude-sonnet-5 &middot; in 4100 / out 147</div><div class='tok'>4,247</div></div>
+<div class='tl'><div class='t'>+0.0s</div><div class='kind'><span class='tag t-low'>AGENT FINISH</span></div><div class='what'>agent_finish</div><div class='tok'></div></div>
+</div></div>
+</div></div></div>
+<div class='view' id='v-divergence'>
+<div class='card'><h2>Declared rules vs observed behaviour<span class='sub'>3 of 6 violated</span></h2><div class='scroll'><table><tr><th>Rule</th><th>Type</th><th>Statement</th><th class='r'>Applicable</th><th class='r'>Held</th><th class='r'>Violations</th></tr>
+<tr><td class='mono'><b>R-01</b></td><td><span class='tag t-low'>PRECEDENCE</span></td><td class='mono' style='font-size:12px'>verify_eligibility before issue_refund</td><td class='r num'>4</td><td class='r num'>50.00%</td><td class='r'><span class='tag t-critical'>2</span></td></tr>
+<tr><td class='mono'><b>R-02</b></td><td><span class='tag t-low'>PROHIBITION</span></td><td class='mono' style='font-size:12px'>escalate_to_human never after close_ticket</td><td class='r num'>10</td><td class='r num'>100.00%</td><td class='r'><span class='tag t-ok'>0</span></td></tr>
+<tr><td class='mono'><b>R-03</b></td><td><span class='tag t-low'>VALUE</span></td><td class='mono' style='font-size:12px'>issue_refund.amount &lt;= issue_refund.order_total</td><td class='r num'>4</td><td class='r num'>100.00%</td><td class='r'><span class='tag t-ok'>0</span></td></tr>
+<tr><td class='mono'><b>R-04</b></td><td><span class='tag t-low'>FRESHNESS</span></td><td class='mono' style='font-size:12px'>check_inventory.in_stock read &lt;= 120s before replace_item</td><td class='r num'>1</td><td class='r num'>100.00%</td><td class='r'><span class='tag t-ok'>0</span></td></tr>
+<tr><td class='mono'><b>C-01</b></td><td><span class='tag t-low'>COST</span></td><td class='mono' style='font-size:12px'>per-case tokens &lt;= 40000</td><td class='r num'>11</td><td class='r num'>63.64%</td><td class='r'><span class='tag t-critical'>4</span></td></tr>
+<tr><td class='mono'><b>C-02</b></td><td><span class='tag t-low'>COST</span></td><td class='mono' style='font-size:12px'>single tool repeated &lt;= 2x per case</td><td class='r num'>11</td><td class='r num'>90.91%</td><td class='r'><span class='tag t-critical'>1</span></td></tr>
+</table></div></div>
+<div class='card'><h2>Mined from your log <span class='sub'>held across the log but not in your spec &mdash; review, then add</span></h2><div class='scroll'><table><tr><th>Suggested rule</th><th>Type</th><th class='r'>Support</th><th class='r'>Confidence</th></tr>
+<tr><td class='mono' style='font-size:12px'>lookup_order is the first activity in every case</td><td><span class='tag t-low'>INIT</span></td><td class='r num'>11</td><td class='r num'>100.0%</td></tr>
+<tr><td class='mono' style='font-size:12px'>lookup_order before send_reply</td><td><span class='tag t-low'>PRECEDENCE</span></td><td class='r num'>11</td><td class='r num'>100.0%</td></tr>
+<tr><td class='mono' style='font-size:12px'>lookup_order never after send_reply</td><td><span class='tag t-low'>NOT_SUCCESSION</span></td><td class='r num'>11</td><td class='r num'>100.0%</td></tr>
+<tr><td class='mono' style='font-size:12px'>lookup_order before close_ticket</td><td><span class='tag t-low'>PRECEDENCE</span></td><td class='r num'>10</td><td class='r num'>100.0%</td></tr>
+<tr><td class='mono' style='font-size:12px'>lookup_order never after close_ticket</td><td><span class='tag t-low'>NOT_SUCCESSION</span></td><td class='r num'>10</td><td class='r num'>100.0%</td></tr>
+<tr><td class='mono' style='font-size:12px'>send_reply before close_ticket</td><td><span class='tag t-low'>PRECEDENCE</span></td><td class='r num'>10</td><td class='r num'>100.0%</td></tr>
+<tr><td class='mono' style='font-size:12px'>send_reply never after close_ticket</td><td><span class='tag t-low'>NOT_SUCCESSION</span></td><td class='r num'>10</td><td class='r num'>100.0%</td></tr>
+</table></div></div>
+</div>
+<div class='view' id='v-gate'>
+<div class='card'><div class='pad muted'>No gate decisions in this log. When <span class='mono'>aelio_gate</span> runs, every allow/warn/block is written back as an <span class='mono'>aelio.gate.decision</span> span and appears here.</div></div>
+</div>
+</div></div><script>
+document.querySelectorAll('.navbtn').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('.navbtn').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));
+ document.getElementById('title').textContent=b.dataset.title;
+ window.scrollTo(0,0);}));
+document.querySelectorAll('.sbtn').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('.sbtn').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll('.detail').forEach(d=>d.classList.toggle('on',d.id==='d-'+b.dataset.s));}));
+</script>

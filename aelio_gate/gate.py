@@ -62,6 +62,22 @@ class Gate:
                 self._sessions[session_id] = SessionState(session_id)
             return self._sessions[session_id]
 
+    def reset_session(self, session_id: str) -> None:
+        """Forget one session's enforcement state, keeping its audit record.
+
+        Sequence, facts and token counts are what rules are evaluated against,
+        so they must not outlive the conversation they describe: carrying them
+        forward makes `verify_eligibility` performed for one customer satisfy a
+        precedence rule for the next. The decisions already made stay — they
+        are the audit trail, and an audit trail you can erase is not one.
+        """
+        s = self.session(session_id)
+        with s.lock:
+            s.sequence.clear()
+            s.facts.clear()
+            s.fact_ts.clear()
+            s.tokens = 0
+
     # ------------------------------------------------------------- pre-call
 
     def filter_tools(self, session_id: str, tools: list[str]) -> list[str]:

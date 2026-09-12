@@ -14,7 +14,9 @@ Run:  python demo/live_demo.py
 from __future__ import annotations
 
 import contextvars
+import glob
 import json
+import os
 import subprocess
 import sys
 import time
@@ -40,6 +42,11 @@ def banner(text: str):
 # ---------------------------------------------------------------- STEP 1+2
 
 banner("STEP 1 · aelio intake — live OTLP endpoint")
+# Start from an empty spool. Without this a second run analyzes both runs and
+# reports twice the cases, which reads as a result rather than as a mistake.
+if os.path.isdir(SPOOL):
+    for _stale in glob.glob(os.path.join(SPOOL, "*.json")):
+        os.remove(_stale)
 intake = IntakeServer(SPOOL, port=0)
 intake.serve_background()
 print(f"listening on http://127.0.0.1:{intake.port}/v1/traces  →  spool: {SPOOL}/")
@@ -145,7 +152,11 @@ def brain(messages, info: AgentInfo) -> ModelResponse:
 
 
 Agent.instrument_all(InstrumentationSettings(tracer_provider=provider, version=5))
-agent = Agent(FunctionModel(brain, model_name="scripted-policy"), name="support-agent")
+# A real model id, for the same reason shop_agent.py uses one: the policy is
+# scripted so the demo needs no API key, but everything downstream is real, and
+# an id no price table can know makes every variant read `spend=unknown` —
+# hiding the one column this demo exists to show.
+agent = Agent(FunctionModel(brain, model_name="claude-sonnet-5"), name="support-agent")
 
 for _tool in ALL_TOOLS:
     def _mk(tool):

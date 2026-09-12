@@ -12,12 +12,17 @@ module persists that canonical form as Parquet, which is:
   * **queryable** — DuckDB, ClickHouse, pandas, Spark and every other engine
     read Parquet natively, so the analysis store is a file, not a service.
 
-Reading a `.parquet` back yields exactly the events that were written, so the
+Reading a `.parquet` back yields exactly the events that were written — every
+field, including the sampling `weight` and the tool-result hashes — so the
 whole pipeline downstream of normalization is identical whether it ran from
-raw spans or from the store.
+raw spans or from the store. That equivalence is a property the tests hold to
+directly (`tests/test_store.py`): a store that quietly drops a field turns
+every frequency and data-flow claim made from it into a different answer than
+the same analysis run against the spool.
 """
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import fields as dataclass_fields
 
@@ -44,14 +49,30 @@ COLUMNS: tuple[tuple[str, str], ...] = (
     ("source", "string"),         # provenance: which convention it came from
     ("trace_id", "string"),
     ("span_id", "string"),
+    ("failed", "bool"),           # step did not complete normally
+    ("error_type", "string"),     # error.type, or a recorded exception.type
+    # Dropping these two made the store lossy in the two places it hurts most:
+    # `weight` carries the sampling correction, so analysis from a store that
+    # lacked it counted retained rows and overstated whatever the tail policy
+    # kept; `result_hashes` is the data-flow substrate, so the IR's dependency
+    # edges silently went to zero. Both are now persisted.
+    ("weight", "double"),         # population members this row represents
+    ("result_hashes", "string"),  # JSON [[key, value_hash], …] of the result
+    ("run_index", "int32"),       # which prompt of the conversation this is
+    ("turn_index", "int32"),      # which harness-loop iteration inside that run
+    ("duration_ns", "int64"),     # wall-clock nanoseconds the step took
+    ("content_hash", "string"),   # identity of a stored conversation message
+    ("context_hashes", "string"), # JSON hash list of what a model call was sent
+    ("tool_hashes", "string"),    # JSON hash list of the tools it was offered
 )
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 7
 _EVENT_FIELDS = {f.name for f in dataclass_fields(Event)}
 
 
 def _arrow_schema():
     import pyarrow as pa
-    types = {"string": pa.string(), "int32": pa.int32(), "int64": pa.int64()}
+    types = {"string": pa.string(), "int32": pa.int32(), "int64": pa.int64(),
+             "bool": pa.bool_(), "double": pa.float64()}
     return pa.schema([pa.field(n, types[t]) for n, t in COLUMNS],
                      metadata={b"aelio.schema_version": str(SCHEMA_VERSION).encode()})
 
@@ -66,6 +87,11 @@ def to_columns(events: list[Event]) -> dict[str, list]:
         for name, _ in COLUMNS:
             if name == "seq":
                 cols["seq"].append(n)
+            elif name == "result_hashes":
+                rh = e.result_hashes
+                cols[name].append(
+                    json.dumps([list(x) for x in rh], separators=(",", ":"))
+                    if rh else None)
             else:
                 cols[name].append(getattr(e, name, None))
     return cols
@@ -90,36 +116,98 @@ def append_parquet(events: list[Event], store_dir: str,
     """
     import time
     os.makedirs(store_dir, exist_ok=True)
-    name = f"part-{int(time.time() * 1000):013d}.parquet"
+    # Nanosecond names avoid collisions when a threaded OTLP receiver lands
+    # more than one export batch in the same millisecond.
+    name = f"part-{time.time_ns():020d}.parquet"
     return write_parquet(events, os.path.join(store_dir, name), compression)
 
 
 def parts(path: str) -> list[str]:
     """The Parquet files backing a store — one file, or a directory of parts."""
+    if not os.path.exists(path):
+        return []
     if os.path.isdir(path):
         return sorted(os.path.join(path, f) for f in os.listdir(path)
                       if f.endswith(".parquet"))
     return [path]
 
 
-def read_parquet(path: str) -> list[Event]:
+def _read_part(path: str):
+    """Load one part, promoted to the current canonical schema.
+
+    Older parts may lack columns added in later SCHEMA_VERSION bumps. Arrow
+    refuses to concat those as-is; fill missing fields with nulls so a growing
+    store stays readable without a rewrite.
+    """
     import pyarrow as pa
     import pyarrow.parquet as pq
+
+    table = pq.read_table(path)
+    schema = _arrow_schema()
+    columns = []
+    for field in schema:
+        if field.name in table.column_names:
+            col = table.column(field.name)
+            if col.type != field.type:
+                col = col.cast(field.type, safe=False)
+            columns.append(col)
+        else:
+            columns.append(pa.nulls(table.num_rows, type=field.type))
+    return pa.Table.from_arrays(columns, schema=schema)
+
+
+def read_parquet(path: str) -> list[Event]:
+    import pyarrow as pa
     files = parts(path)
     if not files:
         return []
-    table = (pa.concat_tables([pq.read_table(f) for f in files])
-             if len(files) > 1 else pq.read_table(files[0]))
+    tables = [_read_part(f) for f in files]
+    table = pa.concat_tables(tables) if len(tables) > 1 else tables[0]
     cols = {name: table.column(name).to_pylist() for name, _ in COLUMNS
             if name in table.column_names}
     n = table.num_rows
     events: list[Event] = []
     for i in range(n):
         kwargs = {k: cols[k][i] for k in cols if k in _EVENT_FIELDS}
+        # a file written before the column existed carries no weight at all,
+        # which is 1.0 — not 0, which would erase the row from every aggregate
+        if kwargs.get("weight") is None:
+            kwargs["weight"] = 1.0
+        # Files written before segmentation have no column at all, which is
+        # run 0 / turn 0 — the same answer segmentation gives a trace with no
+        # captured user message.
+        for k in ("run_index", "turn_index"):
+            if kwargs.get(k) is None:
+                kwargs[k] = 0
+        rh = kwargs.get("result_hashes")
+        if isinstance(rh, str):
+            try:
+                kwargs["result_hashes"] = [tuple(x) for x in json.loads(rh)]
+            except (json.JSONDecodeError, TypeError, ValueError):
+                kwargs["result_hashes"] = None
         events.append(Event(**kwargs))
     events.sort(key=lambda e: (e.case_id, e.ts,
                                0 if e.kind == "agent_start" else 1))
+    # Re-segment after concat: each OTLP batch is often one user turn, so every
+    # part was stamped run_index=0 at write time. Across a whole conversation
+    # we need the user-prompt boundaries again.
+    from .events import _assign_turns
+    _assign_turns(events)
     return events
+
+
+def _version_of(pf) -> int:
+    """The schema version stamped into a Parquet part when it was written.
+
+    Files written before the stamp existed carry no key; they are version 1 by
+    definition, since that is the only schema that predates it.
+    """
+    meta = (pf.metadata.metadata or {}) if pf.metadata else {}
+    raw = meta.get(b"aelio.schema_version")
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return 1
 
 
 def describe(path: str) -> dict:
@@ -129,11 +217,13 @@ def describe(path: str) -> dict:
     cases: set[str] = set()
     kinds: dict[str, int] = {}
     sources: dict[str, int] = {}
+    versions: set[int] = set()
     rows = groups = size = 0
     for fp in files:
         f = pq.ParquetFile(fp)
         rows += f.metadata.num_rows
         groups += f.metadata.num_row_groups
+        versions.add(_version_of(f))
         size += os.path.getsize(fp)
         table = f.read(columns=["case_id", "kind", "source"])
         cases.update(table.column("case_id").to_pylist())
@@ -144,7 +234,11 @@ def describe(path: str) -> dict:
     return {"path": path, "bytes": size, "parts": len(files),
             "events": rows, "cases": len(cases), "row_groups": groups,
             "kinds": kinds, "sources": sources,
-            "schema_version": SCHEMA_VERSION}
+            # what the files actually say, not what this build writes: a store
+            # appended to across an upgrade holds parts of both versions, and
+            # reporting the constant would hide exactly that
+            "schema_version": max(versions) if versions else SCHEMA_VERSION,
+            "schema_versions": sorted(versions)}
 
 
 def duckdb_connect(path: str):
@@ -156,5 +250,8 @@ def duckdb_connect(path: str):
     import duckdb
     con = duckdb.connect()
     glob = os.path.join(path, "*.parquet") if os.path.isdir(path) else path
-    con.execute(f"CREATE VIEW events AS SELECT * FROM read_parquet('{glob}')")
+    # union_by_name keeps mixed SCHEMA_VERSION parts queryable without rewrite.
+    con.execute(
+        f"CREATE VIEW events AS SELECT * FROM read_parquet('{glob}', "
+        f"union_by_name = true)")
     return con

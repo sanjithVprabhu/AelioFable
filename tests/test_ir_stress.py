@@ -5,20 +5,17 @@ prove it is *robust*: stable under permutation, safe on malformed input, and
 sane on real production traces.
 """
 import json
-import os
 import random
 import time
 
 import ir_scenarios as S
 import pytest
+from conftest import SHOP_SESSIONS
 
-from aelio.convert import read_folder
 from aelio.events import Event, abstract
 from aelio.ir import (build_graph, build_graphs, canonical_value, coverage,
                       find_parallelizable, find_redundant, flatten_scalars,
                       is_linkable, value_hash)
-
-SHOP = "demo/shop_spool"
 
 
 def g(events):
@@ -127,19 +124,17 @@ def test_self_reference_creates_no_edge():
 
 
 # ------------------------------------------------------------- real trace data
+# These run against `shop_events` (see conftest.py): a population this suite
+# generates itself through the real agent, exporter and intake. Reading the
+# demo's spool instead would make every assertion below depend on the argument
+# `run_shop.py` was last called with.
 
-@pytest.mark.skipif(not os.path.isdir(SHOP), reason="shop demo not generated")
-def test_real_shop_traces_build_and_are_sane():
-    """Real Pydantic AI sessions from the demo run — the degraded-data path a
-    customer actually hits, since results are redacted at intake.
-
-    The case count is whatever the last demo run produced; asserting a fixed
-    number just couples the suite to a demo argument.
-    """
-    events = read_folder(SHOP).events
-    graphs = build_graphs(events)
-    assert len(graphs) >= 50, "the demo should produce a meaningful population"
-    assert len(graphs) == len({e.case_id for e in events})
+def test_real_shop_traces_build_and_are_sane(shop_events):
+    """Real Pydantic AI sessions — the degraded-data path a customer actually
+    hits, since results are redacted at intake."""
+    graphs = build_graphs(shop_events)
+    assert len(graphs) == SHOP_SESSIONS
+    assert len(graphs) == len({e.case_id for e in shop_events})
     assert all(x.shape and x.ops for x in graphs)
 
     cov = coverage(graphs, level="flow", top_n=20)
@@ -152,23 +147,19 @@ def test_real_shop_traces_build_and_are_sane():
             <= coverage(graphs, "domain")["variants"])
 
 
-@pytest.mark.skipif(not os.path.isdir(SHOP), reason="shop demo not generated")
-def test_ir_agrees_with_the_existing_path_abstraction():
+def test_ir_agrees_with_the_existing_path_abstraction(shop_events):
     """The IR is a refinement of today's variant logic, not a contradiction:
     two cases with the same IR shape must share the legacy path."""
-    events = read_folder(SHOP).events
-    legacy = {c.case_id: c.path for c in abstract(events)}
+    legacy = {c.case_id: c.path for c in abstract(shop_events)}
     by_shape: dict[str, set] = {}
-    for x in build_graphs(events):
+    for x in build_graphs(shop_events):
         by_shape.setdefault(x.shape, set()).add(len(legacy[x.case_id]))
     for shape, lengths in by_shape.items():
         assert len(lengths) == 1, f"shape {shape[:8]} spans path lengths {lengths}"
 
 
-@pytest.mark.skipif(not os.path.isdir(SHOP), reason="shop demo not generated")
-def test_structural_findings_on_real_data():
-    events = read_folder(SHOP).events
-    graphs = build_graphs(events)
+def test_structural_findings_on_real_data(shop_events):
+    graphs = build_graphs(shop_events)
     redundant = [o for x in graphs for o in find_redundant(x)]
     parallel = [o for x in graphs for o in find_parallelizable(x)]
     # the shop agent's kb-retry bug loops with identical queries

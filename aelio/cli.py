@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 
@@ -11,6 +12,7 @@ from .convert import read_folder
 from .divergence import diverge
 from .events import abstract
 from .findings import find_all
+from .intake import RETENTION_PROFILES
 from .loaders import load_abm_csv
 from .report import render
 from .variants import variant_table
@@ -53,6 +55,170 @@ def _cmd_store(args) -> int:
               f"({d['bytes'] / raw_bytes:.1%} of the raw spool)")
     if skipped:
         print(f"  skipped {len(skipped)} unreadable files", file=sys.stderr)
+    return 0
+
+
+def _is_store(source: str) -> bool:
+    return source.endswith(".parquet") or (
+        os.path.isdir(source)
+        and any(f.endswith(".parquet") for f in os.listdir(source)))
+
+
+def load_dotenv(path: str = ".env") -> int:
+    """Read `KEY=value` lines from a .env file into the environment.
+
+    Small and dependency-free on purpose: the alternative is a package, and
+    this is forty lines. Two rules that matter —
+
+      * an already-exported variable always wins, so a file on disk can never
+        silently override a key someone set for this shell on purpose;
+      * values are never logged. The whole point of the file is that its
+        contents do not belong in a terminal, a log, or a bug report.
+    """
+    if not os.path.exists(path):
+        return 0
+    loaded = 0
+    with open(path) as f:
+        for raw in f:
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, value = line.partition("=")
+            key = key.strip().removeprefix("export ").strip()
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            if not key or key in os.environ:
+                continue                       # an exported value wins
+            os.environ[key] = value
+            loaded += 1
+    return loaded
+
+
+def _load_events(source: str, abm_csv: bool = False):
+    """The three shapes `analyze` accepts, shared with `drift`."""
+    if _is_store(source):
+        from .store import read_parquet
+        return read_parquet(source), None
+    if abm_csv:
+        return load_abm_csv(source), None
+    res = read_folder(source)
+    return (res.events, res.quality) if res.ok else (None, None)
+
+
+def _cmd_drift(args) -> int:
+    """Compare one observation against a persisted baseline of known behaviour."""
+    from .drift import (check_drift, load_baseline, path_key, post_webhook,
+                        save_baseline, update_baseline)
+
+    # Over a store with no spec, every input drift needs is an aggregate, so
+    # it is computed in DuckDB and the events never enter Python. That is the
+    # difference between a monitor you can run on a timer over a growing store
+    # and one that grows a gigabyte of resident memory alongside it.
+    if _is_store(args.source) and not args.spec and not args.abm_csv:
+        from .query import case_summaries
+        cases = case_summaries(args.source)
+        print(f"read {len(cases):,} case aggregates from the store "
+              f"(events not materialized)")
+    else:
+        events, _ = _load_events(args.source, args.abm_csv)
+        if not events:
+            print(f"error: no usable traces in {args.source!r}", file=sys.stderr)
+            return 2
+        cases = abstract(events)
+    rows = variant_table(cases, sort="spend")
+    div = None
+    if args.spec:
+        try:
+            div = diverge(load_spec_file(args.spec), cases)
+        except SpecError as e:
+            print(f"error: constraint spec: {e}", file=sys.stderr)
+            return 2
+
+    baseline = load_baseline(args.baseline)
+    report = check_drift(baseline, cases, rows, divergence=div,
+                         min_cases=args.min_cases, shift=args.shift,
+                         min_baseline=args.min_baseline)
+
+    print(f"baseline {args.baseline}: {baseline.cases:,.0f} cases, "
+          f"{len(baseline.variants)} known behaviours, {baseline.runs} runs")
+    print(report.summary())
+    for v in report.new_variants:
+        spend = "" if v.spend is None else f"  spend={v.spend:,.2f}"
+        unit = "case " if abs(v.cases - 1) < 1e-9 else "cases"
+        print(f"  NEW    {v.cases:6,.0f} {unit} {v.share:6.1%}{spend}  {path_key(v.path)}")
+    for v in report.shifted_variants:
+        print(f"  SHIFT  {v.baseline_share:6.1%} -> {v.share:6.1%}"
+              f"                  {path_key(v.path)}")
+    for v in report.absent_variants:
+        print(f"  GONE   was {v.baseline_share:6.1%}"
+              f"                     {path_key(v.path)}")
+    for rid in report.new_rule_violations:
+        print(f"  RULE   {rid} violated for the first time")
+
+    if args.json:
+        with open(args.json, "w") as f:
+            json.dump(report.to_dict(), f, indent=2)
+        print(f"report -> {args.json}")
+    if args.webhook and report.alerting:
+        try:
+            print(f"webhook -> {post_webhook(args.webhook, report)}")
+        except OSError as e:                       # never fail a run on delivery
+            print(f"warning: webhook delivery failed: {e}", file=sys.stderr)
+
+    if args.update:
+        save_baseline(args.baseline, update_baseline(baseline, cases, rows, div))
+        print(f"baseline updated -> {args.baseline} ({baseline.cases:,.0f} cases)")
+
+    # exit 1 on drift, so cron/CI can act on it without parsing stdout
+    return 1 if (report.alerting and not args.no_fail) else 0
+
+
+def _cmd_index(args) -> int:
+    """Embed what has not been embedded yet, into an index beside the store."""
+    from .embed import EmbeddingError, get_embedder
+    from .index import build_index, describe_index, index_path_for
+
+    vectors = args.vectors or index_path_for(args.store)
+    try:
+        embedder = get_embedder(args.embedder)
+    except EmbeddingError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(f"embedding with {embedder.name}/{embedder.model} (dim {embedder.dim})")
+    res = build_index(args.store, vectors, embedder, window=args.window)
+    print(f"embedded {res['embedded']:,} new texts -> {vectors}")
+    d = describe_index(vectors)
+    print(f"index now holds {d['vectors']:,} vectors "
+          f"({', '.join(f'{k}={v}' for k, v in sorted(d['kinds'].items()))})")
+    if len(d["models"]) > 1:
+        print(f"warning: index mixes models {d['models']} — distances between "
+              f"them are meaningless; rebuild it", file=sys.stderr)
+    return 0
+
+
+def _cmd_console(args) -> int:  # pragma: no cover - interactive loop
+    from .console import Console, ConsoleServer
+    from .embed import EmbeddingError, get_embedder
+    from .index import index_path_for
+
+    vectors = args.vectors or index_path_for(args.store)
+    embedder = None
+    if os.path.exists(vectors):
+        try:
+            embedder = get_embedder(args.embedder)
+        except EmbeddingError as e:
+            print(f"warning: search disabled — {e}", file=sys.stderr)
+    else:
+        print(f"note: no index at {vectors}; run `aelio index` to enable search")
+
+    console = Console(args.store, vectors, embedder, unit=args.unit)
+    srv = ConsoleServer(console, host=args.host, port=args.port)
+    print(f"aelio console on http://{args.host}:{srv.port}/  ->  {args.store}")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print("\nstopped")
     return 0
 
 
@@ -128,10 +294,14 @@ def _cmd_analyze(args) -> int:
 def _cmd_ingest(args) -> int:  # pragma: no cover - interactive loop; core is tested
     from .intake import IntakeServer
     srv = IntakeServer(args.out, host=args.host, port=args.port, token=args.token,
-                       keep_content=args.keep_content)
-    mode = "keeping message content" if args.keep_content else "redacting message content"
+                       keep_content=args.keep_content, retention=args.retention)
+    modes = {"redacted": "redacting all message content",
+             "messages": "keeping recorded user and assistant text; "
+                         "redacting everything else",
+             "full": "keeping message content verbatim"}
     print(f"aelio intake listening on http://{args.host}:{srv.port}/v1/traces -> {args.out}\n"
-          f"{mode}; point your OTel collector's otlphttp exporter (or SDK) here; Ctrl-C to stop")
+          f"retention: {srv.retention} — {modes[srv.retention]}\n"
+          f"point your OTel collector's otlphttp exporter (or SDK) here; Ctrl-C to stop")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -163,6 +333,8 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--top", type=int, default=20)
     a.add_argument("--abm-csv", action="store_true",
                    help="treat FOLDER as an ABM-format CSV file")
+    a.add_argument("--prices", help="YAML/JSON token rates, merged over the "
+                                    "built-in map (also $AELIO_PRICES)")
     a.set_defaults(fn=_cmd_analyze)
 
     st = sub.add_parser("store", help="normalize traces into the unified Parquet store")
@@ -173,6 +345,44 @@ def main(argv: list[str] | None = None) -> int:
                     help="append a part to a store DIRECTORY instead of writing one file")
     st.set_defaults(fn=_cmd_store)
 
+    d = sub.add_parser("drift", help="compare traces against a baseline of known behaviour")
+    d.add_argument("source", help="spool folder, store, or ABM CSV")
+    d.add_argument("--baseline", required=True, help="baseline JSON (created if absent)")
+    d.add_argument("--spec", help="constraints YAML, to alert on newly-violated rules")
+    d.add_argument("--update", action="store_true",
+                   help="fold this observation into the baseline after reporting")
+    d.add_argument("--webhook", help="POST the report here when it alerts (Slack-shaped)")
+    d.add_argument("--json", help="write the structured report here")
+    d.add_argument("--min-cases", type=float, default=1.0,
+                   help="weighted cases a never-seen behaviour needs to be news")
+    d.add_argument("--shift", type=float, default=0.10,
+                   help="absolute share change at which a known behaviour counts as shifted")
+    d.add_argument("--min-baseline", type=float, default=50,
+                   help="cases the baseline needs before it may alert at all")
+    d.add_argument("--no-fail", action="store_true",
+                   help="always exit 0, even when drift is detected")
+    d.add_argument("--abm-csv", action="store_true")
+    d.set_defaults(fn=_cmd_drift)
+
+    ix = sub.add_parser("index", help="embed questions and context for search")
+    ix.add_argument("store", help="parquet store to index")
+    ix.add_argument("--vectors", help="index path (default: beside the store)")
+    ix.add_argument("--embedder", choices=("openai", "hashing"),
+                    help="openai (default) sends message text to OpenAI; "
+                         "hashing stays offline and matches words, not meaning")
+    ix.add_argument("--window", type=int, default=4,
+                    help="messages of context to embed with each question")
+    ix.set_defaults(fn=_cmd_index)
+
+    co = sub.add_parser("console", help="serve the search + behaviour console")
+    co.add_argument("store", help="parquet store to read")
+    co.add_argument("--vectors", help="index path (default: beside the store)")
+    co.add_argument("--embedder", choices=("openai", "hashing"))
+    co.add_argument("--unit", choices=("run", "session"), default="run")
+    co.add_argument("--host", default="127.0.0.1")
+    co.add_argument("--port", type=int, default=8899)
+    co.set_defaults(fn=_cmd_console)
+
     i = sub.add_parser("ingest", help="run a live OTLP/HTTP intake endpoint")
     i.add_argument("--out", required=True, help="spool folder (analyze this later)")
     i.add_argument("--host", default="127.0.0.1")
@@ -180,9 +390,29 @@ def main(argv: list[str] | None = None) -> int:
     i.add_argument("--token", help="require this bearer token on POSTs")
     i.add_argument("--keep-content", action="store_true",
                    help="store prompt/completion text verbatim (off by default)")
+    i.add_argument("--retention", choices=RETENTION_PROFILES,
+                   help="named retention profile: redacted (default) keeps no "
+                        "message text; messages keeps recorded user and "
+                        "assistant text; full keeps everything")
     i.set_defaults(fn=_cmd_ingest)
 
     args = p.parse_args(argv)
+    # Before anything reads the environment: a .env beside the project is how
+    # most people keep a key off their shell history.
+    load_dotenv()
+    # Rates before analysis: a spend column computed from the wrong table is
+    # worse than no spend column, because it looks right.
+    from .pricing import describe_prices, load_prices, load_prices_from_env
+    try:
+        n = load_prices(args.prices) if getattr(args, "prices", None) else \
+            load_prices_from_env()
+    except (OSError, ValueError, KeyError) as e:
+        print(f"error: price file: {e}", file=sys.stderr)
+        return 2
+    if n:
+        d = describe_prices()
+        print(f"prices: {n} override(s) loaded over {d['built_in']} built-in "
+              f"rates (v{d['version']}, {d['as_of']})")
     return args.fn(args)
 
 

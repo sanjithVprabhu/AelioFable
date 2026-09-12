@@ -26,18 +26,71 @@ from aelio.constraints import Rule
 from .gate import Gate
 
 
+#: Where a harness may hand us the id of the conversation a call belongs to.
+#: MCP puts caller-defined data in `params._meta`, and namespaces its keys.
+DEFAULT_META_KEY = "aelio/session"
+
+
+def _error_result(mid, payload: dict) -> dict:
+    """A blocked call, returned as a tool result the model can read and act on
+    rather than a JSON-RPC error the harness would treat as a crash."""
+    return {"jsonrpc": "2.0", "id": mid, "result": {
+        "isError": True,
+        "content": [{"type": "text", "text": json.dumps(payload)}]}}
+
+
 class StdioGateServer:
+    """Relay MCP traffic, enforcing rules per *conversation*.
+
+    Scoping is the subtle part. Rule state — has `verify_eligibility` run, how
+    many times in a row has this tool been called — describes one conversation
+    and is wrong applied to the next. But `tools/call` carries no conversation
+    id of its own, so the id has to come from somewhere:
+
+      1. `params._meta["aelio/session"]`, when the harness passes one. Correct,
+         and the only option that stays correct when conversations interleave.
+      2. Otherwise a process-scoped id that is rotated on every MCP
+         `initialize`, so at least a new client session starts clean.
+
+    Under (2), two conversations inside one MCP session share state, and the
+    gate says so at startup rather than quietly under-enforcing. Pass
+    `require_session=True` to refuse calls that carry no conversation id — the
+    setting for a deployment that has to be able to prove enforcement held.
+    """
+
     def __init__(self, gate: Gate, upstream_cmd: list[str], session_id: str = "mcp",
-                 log: IO[str] | None = None):
+                 log: IO[str] | None = None, meta_key: str = DEFAULT_META_KEY,
+                 require_session: bool = False):
         self.gate = gate
         self.session_id = session_id
+        self.meta_key = meta_key
+        self.require_session = require_session
         self.cmd = upstream_cmd
         self.log = log
-        self._pending_list: set = set()      # request ids awaiting tools/list results
+        self._pending_list: dict = {}        # tools/list request id -> session
         self._lock = threading.Lock()
+        self._epoch = 0                      # bumped on each MCP initialize
+        self.saw_explicit_session = False
         self.proc: subprocess.Popen | None = None
         self.blocked = 0
         self.allowed = 0
+
+    # --------------------------------------------------------- session scope
+
+    @property
+    def _fallback_session(self) -> str:
+        """The process-scoped id, distinct per MCP `initialize`."""
+        return self.session_id if self._epoch == 0 else f"{self.session_id}#{self._epoch}"
+
+    def session_for(self, params: dict) -> str | None:
+        """The conversation this message belongs to, or None if unknowable."""
+        meta = params.get("_meta")
+        if isinstance(meta, dict):
+            sid = meta.get(self.meta_key)
+            if isinstance(sid, (str, int)) and str(sid):
+                self.saw_explicit_session = True
+                return str(sid)
+        return None if self.require_session else self._fallback_session
 
     # ------------------------------------------------------------- plumbing
 
@@ -56,25 +109,46 @@ class StdioGateServer:
     def on_client_message(self, msg: dict) -> dict | None:
         """Returns a response to answer directly, or None to forward upstream."""
         method = msg.get("method")
+        params = msg.get("params") or {}
+
+        if method == "initialize":
+            # A fresh MCP handshake is unambiguously a fresh client session, so
+            # nothing the previous one established may satisfy a rule now.
+            with self._lock:
+                self._epoch += 1
+            self.gate.reset_session(self._fallback_session)
+            self._note(f"initialize · enforcement state reset "
+                       f"(session {self._fallback_session})")
+            return None
+
         if method == "tools/list" and msg.get("id") is not None:
             with self._lock:
-                self._pending_list.add(msg["id"])
+                self._pending_list[msg["id"]] = self.session_for(params)
             return None
         if method != "tools/call":
             return None
 
-        params = msg.get("params") or {}
         tool = params.get("name", "")
         args = params.get("arguments") or {}
-        decision = self.gate.check_call(self.session_id, tool, args)
+        sid = self.session_for(params)
+        if sid is None:
+            # require_session: refusing is the whole point — an allow we cannot
+            # scope to a conversation is an allow we cannot stand behind.
+            self.blocked += 1
+            self._note(f"BLOCK {tool} · no conversation id in params._meta"
+                       f"[{self.meta_key!r}] and --require-session is set")
+            return _error_result(msg.get("id"), {
+                "error": "constraint_violation", "rule": "AELIO-SESSION",
+                "message": (f"no conversation id supplied; pass one as "
+                            f"params._meta[{self.meta_key!r}]"),
+                "recoverable": False, "suggestion": None})
+
+        decision = self.gate.check_call(sid, tool, args)
         if not decision.blocked:
             return None                       # allowed: forward, record on success
         self.blocked += 1
         self._note(f"BLOCK {tool} · {decision.rule_id}: {decision.message}")
-        return {"jsonrpc": "2.0", "id": msg.get("id"), "result": {
-            "isError": True,
-            "content": [{"type": "text",
-                         "text": json.dumps(decision.error_payload())}]}}
+        return _error_result(msg.get("id"), decision.error_payload())
 
     def on_upstream_message(self, msg: dict, inflight: dict) -> dict:
         """Filter tools/list results; record tool calls that succeeded."""
@@ -82,11 +156,13 @@ class StdioGateServer:
         if mid is not None:
             with self._lock:
                 was_list = mid in self._pending_list
-                self._pending_list.discard(mid)
+                list_sid = self._pending_list.pop(mid, None)
             if was_list and isinstance(msg.get("result"), dict):
                 tools = msg["result"].get("tools") or []
                 names = [t.get("name", "") for t in tools]
-                allowed = set(self.gate.filter_tools(self.session_id, names))
+                # filtered for the conversation that asked, not for the process
+                allowed = set(self.gate.filter_tools(list_sid or self._fallback_session,
+                                                     names))
                 kept = [t for t in tools if t.get("name") in allowed]
                 if len(kept) != len(tools):
                     withheld = sorted(set(names) - allowed)
@@ -95,8 +171,10 @@ class StdioGateServer:
                 msg["result"]["tools"] = kept
             call = inflight.pop(mid, None)
             if call and "result" in msg:
-                tool, args = call
-                self.gate.record_tool(self.session_id, tool, args)
+                # recorded against the session the call was *checked* against,
+                # so a check and its record can never disagree
+                sid, tool, args = call
+                self.gate.record_tool(sid, tool, args)
                 self.allowed += 1
         return msg
 
@@ -109,8 +187,17 @@ class StdioGateServer:
             self.cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             text=True, bufsize=1)
         assert self.proc.stdin and self.proc.stdout
-        inflight: dict = {}      # request id -> (tool, args) awaiting its result
+        inflight: dict = {}      # request id -> (session, tool, args) awaiting result
         self._note(f"proxying {' '.join(self.cmd)} · {len(self.gate.rules)} rules")
+        if self.require_session:
+            self._note(f"conversation scope: required · "
+                       f"params._meta[{self.meta_key!r}]")
+        else:
+            self._note(
+                f"conversation scope: params._meta[{self.meta_key!r}] when the "
+                f"harness sends it, else one id per MCP session. Without it, "
+                f"sequence rules do not reset between conversations inside a "
+                f"session — pass --require-session to refuse unscoped calls.")
 
         def pump_upstream():
             for line in self.proc.stdout:            # type: ignore[union-attr]
@@ -142,7 +229,8 @@ class StdioGateServer:
                 continue
             if msg.get("method") == "tools/call" and msg.get("id") is not None:
                 p = msg.get("params") or {}
-                inflight[msg["id"]] = (p.get("name", ""), p.get("arguments") or {})
+                inflight[msg["id"]] = (self.session_for(p) or self._fallback_session,
+                                       p.get("name", ""), p.get("arguments") or {})
             self._send(self.proc.stdin, msg)         # type: ignore[arg-type]
 
         try:
@@ -164,7 +252,14 @@ def main(argv: list[str] | None = None) -> int:
         prog="aelio-gate",
         description="Enforce constraints on an MCP tool server, at dispatch.")
     p.add_argument("--spec", required=True, help="constraints YAML")
-    p.add_argument("--session", default="mcp", help="session id for gate state")
+    p.add_argument("--session", default="mcp",
+                   help="fallback session id, used when the harness sends none")
+    p.add_argument("--session-meta-key", default=DEFAULT_META_KEY,
+                   help=f"params._meta key holding the conversation id "
+                        f"(default: {DEFAULT_META_KEY})")
+    p.add_argument("--require-session", action="store_true",
+                   help="refuse tool calls that carry no conversation id, "
+                        "instead of falling back to a session-wide one")
     p.add_argument("--quiet", action="store_true", help="no diagnostics on stderr")
     p.add_argument("upstream", nargs=argparse.REMAINDER,
                    help="-- command that runs the real MCP server")
@@ -179,7 +274,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: constraint spec: {e}", file=sys.stderr)
         return 2
     server = StdioGateServer(Gate(rules), cmd, session_id=args.session,
-                             log=None if args.quiet else sys.stderr)
+                             log=None if args.quiet else sys.stderr,
+                             meta_key=args.session_meta_key,
+                             require_session=args.require_session)
     return server.run()
 
 

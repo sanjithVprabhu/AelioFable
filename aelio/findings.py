@@ -110,5 +110,41 @@ def find_all(cases: list[Case], rows: list[VariantRow]) -> list[Finding]:
             impact_cost=sum(costs) if len(costs) == len(failed) else None,
             sample_cases=[c.case_id for c in failed[:5]]))
 
+    # 7. tools that fail. A step that throws is a behavioural fact, not an
+    #    infrastructure detail: the agent pays for the retry it provokes and
+    #    the path it takes instead.
+    #
+    #    Weighted, unlike the findings above, and deliberately: tail sampling
+    #    policies commonly keep every errored trace and sample the rest, so a
+    #    raw ratio of retained rows overstates the failure rate by exactly the
+    #    sampling factor — see aelio.sampling.
+    tries: dict[str, float] = {}
+    fails: dict[str, float] = {}
+    fail_cases: dict[str, list[str]] = {}
+    fail_types: dict[str, set[str]] = {}
+    for c in cases:
+        for e in c.events:
+            if e.kind != "execute_tool":
+                continue
+            tries[e.activity] = tries.get(e.activity, 0.0) + e.weight
+            if e.failed:
+                fails[e.activity] = fails.get(e.activity, 0.0) + e.weight
+                if c.case_id not in fail_cases.setdefault(e.activity, []):
+                    fail_cases[e.activity].append(c.case_id)
+                if e.error_type:
+                    fail_types.setdefault(e.activity, set()).add(e.error_type)
+    for act, n_fail in sorted(fails.items(), key=lambda kv: -kv[1]):
+        n = tries[act]
+        rate = n_fail / n if n else 0.0
+        if n < 5 or rate < 0.05:
+            continue
+        kinds = ", ".join(sorted(fail_types.get(act, ()))[:3])
+        out.append(Finding(
+            f"tool-failure-{act}", "high" if rate >= 0.2 else "medium",
+            f"{act} fails {rate:.0%} of the time",
+            f"{n_fail:,.0f} of {n:,.0f} {act} calls did not complete normally"
+            + (f" ({kinds})" if kinds else "") + ".",
+            sample_cases=fail_cases.get(act, [])[:5]))
+
     out.sort(key=lambda f: (SEVERITIES.index(f.severity), -(f.impact_tokens or 0)))
     return out
