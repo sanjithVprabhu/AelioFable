@@ -168,6 +168,15 @@ color:var(--ink-45)}
 font-variant-numeric:tabular-nums}
 .kpi .s{font:400 11px/1.4 var(--mono);color:var(--ink-45)}
 .kpi .row{display:flex;align-items:flex-end;gap:8px;justify-content:space-between}
+/* The target line and the verb sit on the floor of the tile. `auto` eats the
+   slack the grid's equal heights leave above them, so all five line up
+   whatever the copy above is doing. */
+.kpi .kfoot{margin-top:auto;display:flex;flex-direction:column;gap:2px}
+/* Just above the 3-column breakpoint five tiles get narrow enough that
+   `target 10.0%` broke across two lines. Let the row wrap between its two
+   items instead — a figure split mid-phrase reads as two figures. */
+.kpi .kfoot .row{flex-wrap:wrap;row-gap:1px}
+.kpi .tgt{white-space:nowrap}
 .kpi .cta{font:500 11px/1 var(--sans);color:var(--ink-45);background:none;border:0;
 padding:4px 0 0;text-align:left}
 .kpi .cta:hover{color:var(--ink)}

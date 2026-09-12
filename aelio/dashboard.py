@@ -863,10 +863,15 @@ def _tile(*, label: str, value: str, basis: str, metric: str, o: Overview,
     sp = spark(o.sparks.get(spark_key, []), focal=(state == "bad")) if spark_key else ""
     foot = (f'<div class="tnote" title="{escape(note)}">{escape(note)}</div>'
             if note else "")
+    # The comparison and the verb are grouped so they can sit on the floor of
+    # the tile: the grid stretches all five to the tallest, and a tile with an
+    # extra note would otherwise put its target line where its neighbour puts
+    # its basis. Reading across the row is the whole point of a KPI row.
     return (f'<div class="kpi s-{state}"><div class="k">{escape(label)}</div>'
             f'<div class="row"><div class="v">{value}</div>{sp}</div>'
             f'<div class="basis">{basis}</div>{foot}'
-            f'<div class="row">{comparison}{delta}</div>{cta}</div>')
+            f'<div class="kfoot"><div class="row">{comparison}{delta}</div>'
+            f'{cta}</div></div>')
 
 
 def screen_overview(o: Overview, waste, insight_list, ctx: Ctx, previews,
