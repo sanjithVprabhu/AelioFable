@@ -42,10 +42,14 @@ from .db import seed, summary  # noqa: E402
 from .ui import CHAT_HTML, _load_dash  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
 SPOOL = Path(os.environ.get("AELIO_SPOOL", str(HERE / "spool")))
 STORE = Path(os.environ.get("AELIO_STORE", str(HERE / "store")))
 SPEC = Path(os.environ.get("AELIO_RULES", str(HERE / "rules.yaml")))
+TARGETS = Path(os.environ.get("AELIO_TARGETS", str(ROOT / "demo" / "targets.json")))
+LEDGER = Path(os.environ.get("AELIO_LEDGER", str(STORE / "actions.jsonl")))
 MANIFEST = STORE / "manifest.json"
+_analysis_cache: tuple[float, str] | None = None
 USE_GATE = "--gate" in sys.argv
 PORT = int(os.environ.get("SHOP_PORT", "8787"))
 OTLP_PORT = int(os.environ.get("AELIO_OTLP_PORT", "4319"))
@@ -150,6 +154,66 @@ def dash_page() -> str:
     return _load_dash()
 
 
+@app.get("/dashboard/console", response_class=HTMLResponse)
+def dash_console() -> str:
+    """Seven-screen analysis console over the live shop store (same /dashboard host)."""
+    return build_analysis_console()
+
+
+def _store_mtime() -> float:
+    files = parts(str(STORE))
+    return max((os.path.getmtime(f) for f in files), default=0.0)
+
+
+def build_analysis_console(*, force: bool = False) -> str:
+    """Render Overview/Cost/Reliability/Behaviour/Policy/Sessions/Actions from the store."""
+    global _analysis_cache
+    sync_store()
+    mtime = _store_mtime()
+    if not force and _analysis_cache and _analysis_cache[0] == mtime:
+        return _analysis_cache[1]
+
+    if not parts(str(STORE)):
+        html = (
+            "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+            "<title>Aelio console</title></head><body style='font:14px system-ui;"
+            "padding:48px;background:#0f1412;color:#e8efe9'>"
+            "<h1>No telemetry yet</h1>"
+            "<p>Chat with the agent, then reopen this Console tab.</p>"
+            "</body></html>"
+        )
+        _analysis_cache = (mtime, html)
+        return html
+
+    from aelio.dashboard import render_dashboard
+
+    events = read_parquet(str(STORE))
+    cases = abstract(events)
+    rows = variant_table(cases, sort="spend")
+    findings = find_all(cases, rows)
+    divergence = None
+    if SPEC.exists():
+        try:
+            divergence = diverge(load_spec_file(str(SPEC)), cases)
+        except Exception:  # noqa: BLE001
+            divergence = None
+    fragment = render_dashboard(
+        cases, rows, findings, None, divergence,
+        title="Aelio Console — shop agent",
+        subtitle="live store · observe",
+        ledger_path=str(LEDGER),
+        spec_path=str(SPEC) if SPEC.exists() else "constraints.yaml",
+        targets_path=str(TARGETS) if TARGETS.exists() else None,
+        actor="you", role="owner",
+    )
+    html = (
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'></head>"
+        f"<body>{fragment}</body></html>"
+    )
+    _analysis_cache = (mtime, html)
+    return html
+
+
 @app.get("/api/config")
 def config():
     return {"chat_port": PORT, "otlp_port": _intake.port if _intake else OTLP_PORT,
@@ -159,7 +223,8 @@ def config():
             "store": str(STORE), "store_engine": "Parquet + DuckDB",
             "vectors": str(VECTORS),
             "indexed": VECTORS.exists(),
-            "console": True}
+            "console": True,
+            "analysis": "/dashboard/console"}
 
 
 def _get_embedder():
@@ -515,7 +580,8 @@ def main() -> int:
     print(f"  gate        {'ON — ' + str(SPEC) if USE_GATE else 'off (observe only)'}")
     print(f"  prompts     {'stored locally' if RECORD_PROMPTS else 'not captured'}")
     print(f"  chat        http://127.0.0.1:{PORT}/")
-    print(f"  dashboard   http://127.0.0.1:{PORT}/dashboard  (live + ask-sphere explore)")
+    print(f"  dashboard   http://127.0.0.1:{PORT}/dashboard  "
+          f"(live · explore · console)")
     # Refresh the vector index in the background so search works without a
     # separate `aelio console` process.
     def _index_bg():

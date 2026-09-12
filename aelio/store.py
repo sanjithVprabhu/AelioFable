@@ -187,6 +187,12 @@ def read_parquet(path: str) -> list[Event]:
         for k in ("run_index", "turn_index"):
             if kwargs.get(k) is None:
                 kwargs[k] = 0
+        if kwargs.get("ts_end") is None:
+            dur = kwargs.get("duration_ns")
+            ts = kwargs.get("ts") or 0
+            kwargs["ts_end"] = (ts + int(dur)) if dur else 0
+        if kwargs.get("failed") is None:
+            kwargs["failed"] = False
         rh = kwargs.get("result_hashes")
         if isinstance(rh, str):
             try:

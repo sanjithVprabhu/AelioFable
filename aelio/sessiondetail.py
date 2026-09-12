@@ -294,7 +294,8 @@ def annotate(case: Case, steps: list[Step], o: Overview, viol: dict,
         tokens = int(f.get("tokens", 0))
         usd = tokens * blended if blended else None
         n_sessions = corpus.get(fid, 0)
-        s = sev.score(fid, impact_period=usd, spend_period=o.spend_total,
+        spend = o.spend_total if o.spend_known and isinstance(o.spend_total, (int, float)) else None
+        s = sev.score(fid, impact_period=usd, spend_period=spend,
                       period_days=o.window_days if is_known(o.window_days) else None,
                       k=max(n_sessions, 1), n=max(n_total, 1),
                       impact_tokens=tokens, token_total=o.tokens_in + o.tokens_out)

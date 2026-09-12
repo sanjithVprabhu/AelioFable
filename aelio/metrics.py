@@ -81,9 +81,9 @@ def wait_split_ms(cases: list[Case]) -> dict[str, Maybe]:
         gap = Unknown("no case in this window has a usable clock", "ts_end")
         return {"llm_ms": gap, "tool_ms": gap, "overhead_ms": gap}
     llm = sum((e.ts_end - e.ts) for c in cases for e in c.events
-              if e.kind == "call_llm" and e.ts_end > e.ts)
+              if e.kind == "call_llm" and (e.ts_end or 0) > e.ts)
     tool = sum((e.ts_end - e.ts) for c in cases for e in c.events
-               if e.kind == "execute_tool" and e.ts_end > e.ts)
+               if e.kind == "execute_tool" and (e.ts_end or 0) > e.ts)
     total = 0
     for c in cases:
         d = duration_ms(c)

@@ -99,9 +99,13 @@ def below_materiality(impact_annualised: float | None, spend_annualised: float |
 
 
 def annualise(value: float | None, period_days: float | None) -> float | None:
-    if value is None or not period_days or period_days <= 0:
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
         return None
-    return value * (365.0 / period_days)
+    if not isinstance(period_days, (int, float)) or isinstance(period_days, bool):
+        return None
+    if period_days <= 0:
+        return None
+    return float(value) * (365.0 / float(period_days))
 
 
 # --------------------------------------------------------------- registry
@@ -215,12 +219,14 @@ def score(finding_id: str, *, impact_period: float | None, spend_period: float |
     # Where spend is unknown for the affected spans, band on token share
     # instead and let the caller label the chip `tokens` rather than `$`.
     share = None
-    if impact_period is not None and spend_period:
-        share = impact_period / spend_period
+    spend_num = spend_period if isinstance(spend_period, (int, float)) and not isinstance(spend_period, bool) else None
+    impact_num = impact_period if isinstance(impact_period, (int, float)) and not isinstance(impact_period, bool) else None
+    if impact_num is not None and spend_num:
+        share = impact_num / spend_num
     elif impact_tokens is not None and token_total:
         share = impact_tokens / token_total
 
-    if impact_period is None and share is not None:
+    if impact_num is None and share is not None:
         s = ("S3" if share >= 0.10 else "S2" if share >= 0.03
              else "S1" if share >= 0.01 else "S0")
     else:

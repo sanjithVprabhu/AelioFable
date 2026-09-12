@@ -147,3 +147,32 @@ def test_dashboard_exposes_clickable_variant_graph_and_prompts():
     assert "openVariant(v.id)" in DASH_HTML
     assert "directed execution graph" in DASH_HTML
     assert "Member runs — click to open timeline" in DASH_HTML
+    assert 'data-tab="console"' in DASH_HTML
+    assert "/dashboard/console" in DASH_HTML
+
+
+def test_analysis_console_renders_seven_screens(tmp_path, monkeypatch):
+    pytest.importorskip("pyarrow")
+    import demo.shopapp.server as server
+
+    spool, store = tmp_path / "spool", tmp_path / "store"
+    spool.mkdir()
+    store.mkdir()
+    monkeypatch.setattr(server, "SPOOL", spool)
+    monkeypatch.setattr(server, "STORE", store)
+    monkeypatch.setattr(server, "MANIFEST", store / "manifest.json")
+    monkeypatch.setattr(server, "LEDGER", store / "actions.jsonl")
+    monkeypatch.setattr(server, "_stored_batches", set())
+    monkeypatch.setattr(server, "_analysis_cache", None)
+
+    cases, _ = generate(4, seed=44)
+    doc = to_otlp_docs(cases)[0]
+    raw = spool / "traces-1-000001.json"
+    raw.write_text(json.dumps(doc))
+    server._persist_doc(doc, str(raw))
+
+    html = server.build_analysis_console(force=True)
+    for screen in ("overview", "cost", "reliability", "behaviour",
+                   "policy", "sessions", "actions"):
+        assert f'id="s-{screen}"' in html
+        assert f'data-screen="{screen}"' in html

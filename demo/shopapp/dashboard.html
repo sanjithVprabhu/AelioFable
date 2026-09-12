@@ -7,6 +7,8 @@
 </style>
 <style>
 .tabs{display:flex;gap:6px}.tabs button{border:1px solid rgba(255,255,255,.24);background:transparent;color:#c9ded5;border-radius:9px;padding:7px 11px;font-size:11px;cursor:pointer}.tabs button.on{background:rgba(255,255,255,.14);color:#fff}
+body.console-on .shell{display:none}body.console-on .console-frame{display:block}
+.console-frame{display:none;position:fixed;inset:66px 0 0 0;border:0;width:100%;height:calc(100vh - 66px);background:#0f1412}
 .run.clickable{cursor:pointer}.run.clickable:hover{border-color:#8eb5a4;background:#f3f8f5}
 .searchbar{margin-bottom:16px}.searchbar input{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:13px 15px;font:15px Inter,sans-serif;color:var(--ink)}
 .searchbar .hint{color:var(--muted);font-size:11px;margin-top:7px}
@@ -21,8 +23,9 @@
 .vb{font:650 10px ui-monospace,monospace;background:var(--mint);color:#28644f;border-radius:5px;padding:3px 7px}
 </style>
 </head><body>
-<header class="top"><div class="brand"><span class="mark">A</span><span>Aelio <span style="color:#a9c8bb;font-weight:500">/ live telemetry</span></span></div><div style="display:flex;align-items:center;gap:15px"><span class="live"><span class="dot"></span><span id="liveState">connecting stream</span></span><div class="tabs" id="tabs"><button type="button" class="on" data-tab="live">Live</button><button type="button" data-tab="explore">Explore</button></div><a href="/">← Agent playground</a></div></header>
-<main class="shell"><div class="heading"><div><div class="eyebrow">Observable shop · persisted analytics + ask spheres</div><h1>Agent behavior, as it happens.</h1></div><div class="stamp" id="stamp">waiting for telemetry</div></div>
+<header class="top"><div class="brand"><span class="mark">A</span><span>Aelio <span style="color:#a9c8bb;font-weight:500">/ live telemetry</span></span></div><div style="display:flex;align-items:center;gap:15px"><span class="live"><span class="dot"></span><span id="liveState">connecting stream</span></span><div class="tabs" id="tabs"><button type="button" class="on" data-tab="live">Live</button><button type="button" data-tab="explore">Explore</button><button type="button" data-tab="console">Console</button></div><a href="/">← Agent playground</a></div></header>
+<iframe class="console-frame" id="consoleFrame" title="Aelio analysis console"></iframe>
+<main class="shell"><div class="heading" id="pageHeading"><div><div class="eyebrow">Observable shop · persisted analytics + ask spheres</div><h1>Agent behavior, as it happens.</h1></div><div class="stamp" id="stamp">waiting for telemetry</div></div>
 <section id="panelLive">
 <section class="tiles"><div class="tile"><label>Runs</label><strong id="runs">0</strong><small>distinct sessions</small></div><div class="tile"><label>Variants</label><strong id="variantCount">0</strong><small>behavioral paths</small></div><div class="tile"><label>Total tokens</label><strong id="tokens">0</strong><small id="tokenSplit">0 input · 0 output</small></div><div class="tile"><label>OTLP batches</label><strong id="batches">0</strong><small id="redacted">0 attrs redacted</small></div><div class="tile"><label>Event store</label><strong id="stored">0</strong><small id="storeMeta">Parquet + DuckDB</small></div></section>
 <section class="grid"><article class="card"><div class="card-head"><h2>Variants by observed traffic</h2><span class="badge" id="mode">click a row</span></div><div class="scroll"><table><thead><tr><th>ID</th><th>Tool path</th><th class="r">Runs</th><th class="r">Share</th><th class="r">Median tok</th></tr></thead><tbody id="variants"></tbody></table></div></article><article class="card"><div class="card-head"><h2>Token composition</h2><span class="badge">live</span></div><div class="tokenbar"><i class="in" id="inBar"></i><i class="out" id="outBar"></i></div><div class="legend"><span><i style="background:#3f876e"></i><span id="inTok">Input 0</span></span><span><i style="background:#e36f3b"></i><span id="outTok">Output 0</span></span></div><div style="margin-top:22px"><div class="card-head"><h2>Recent runs</h2><span class="badge">click to open</span></div><div class="runs" id="sessions"></div></div></article>
@@ -85,7 +88,19 @@ const tt=$('#tools');clear(tt);const max=Math.max(1,...(d.tools||[]).map(t=>t.ca
 const ee=$('#edges');clear(ee);(d.edges||[]).slice(0,8).forEach(x=>{const flow=document.createElement('div');flow.className='flow';flow.append(text('span',x.from,'node'),text('span','→','arrow'),text('span',x.to,'node'),text('small','× '+x.n));ee.append(flow)});
 const ff=$('#findings');clear(ff);$('#findingCount').textContent=(d.findings||[]).length;(d.findings||[]).slice(0,6).forEach(f=>{const el=document.createElement('div');el.className='finding';el.append(text('b',f.title),text('span',f.detail));ff.append(el)});
 const rr=$('#rules');clear(rr);(d.rules||[]).forEach(r=>{const el=document.createElement('div');el.className='rule';const state=r.held===null?'n/a':(r.violations?r.violations+' fail':'held');el.append(text('code',r.id),text('span',r.stmt),text('b',state,r.violations?'bad':'ok'));rr.append(el)});}
-function setTab(name){$('#panelLive').hidden=name!=='live';$('#panelExplore').hidden=name!=='explore';document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===name))}
+function setTab(name){
+  const consoleOn=name==='console';
+  document.body.classList.toggle('console-on',consoleOn);
+  $('#panelLive').hidden=name!=='live';
+  $('#panelExplore').hidden=name!=='explore';
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===name));
+  const u=new URL(location.href);u.searchParams.set('tab',name);history.replaceState(null,'',u);
+  if(consoleOn){
+    const frame=$('#consoleFrame');
+    if(frame.dataset.loaded!=='1'){frame.src='/dashboard/console';frame.dataset.loaded='1'}
+    else{try{frame.contentWindow.location.reload()}catch(_){frame.src='/dashboard/console'}}
+  }
+}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 async function doExplore(q){
   const out=$('#exploreOut');clear(out);
@@ -118,7 +133,7 @@ async function doExplore(q){
 }
 let _eq; $('#exploreQ').addEventListener('input',e=>{clearTimeout(_eq);_eq=setTimeout(()=>doExplore(e.target.value),220)});
 const es=new EventSource('/api/live');es.onmessage=e=>{const d=JSON.parse(e.data);render(d);$('#liveState').textContent='live · OTLP :'+d.intake.port};es.onerror=()=>{$('#liveState').textContent='reconnecting…'};
-fetch('/api/stats').then(r=>r.json()).then(d=>{render(d);const u=new URLSearchParams(location.search);if(u.get('variant'))openVariant(u.get('variant'));if(u.get('session'))openSession(u.get('session'))});
+fetch('/api/stats').then(r=>r.json()).then(d=>{render(d);const u=new URLSearchParams(location.search);if(u.get('variant'))openVariant(u.get('variant'));if(u.get('session'))openSession(u.get('session'));const tab=u.get('tab');if(tab==='explore'||tab==='console'||tab==='live')setTab(tab)});
 function closeVariant(){$('#variantModal').classList.remove('open')}$('#closeVariant').onclick=closeVariant;$('#variantModal').onclick=e=>{if(e.target===$('#variantModal'))closeVariant()};
 function closeSession(){$('#sessionModal').classList.remove('open')}$('#closeSession').onclick=closeSession;$('#sessionModal').onclick=e=>{if(e.target===$('#sessionModal'))closeSession()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeVariant();closeSession()}});
