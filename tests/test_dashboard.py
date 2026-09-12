@@ -81,25 +81,27 @@ def test_svg_degenerate_inputs():
 
 # ------------------------------------------------------------------- console
 
-def test_all_six_views_render(pipeline):
+def test_every_screen_renders(pipeline):
+    """The console rebuild replaced six views with seven screens. Same
+    property: every section a nav row promises must actually exist."""
     cases, rows, findings, quality, div = pipeline
-    html = render_dashboard(cases, rows, findings, quality, div, title="T")
-    for view in ("v-overview", "v-map", "v-variants", "v-sessions",
-                 "v-divergence", "v-gate"):
-        assert f"id='{view}'" in html, f"missing view {view}"
+    html = render_dashboard(cases, rows, findings, quality, div, title="T",
+                            ledger_path="/nonexistent/a.jsonl")
+    for screen in ("overview", "cost", "reliability", "behaviour",
+                   "policy", "sessions", "actions"):
+        assert f'id="s-{screen}"' in html, f"missing screen {screen}"
+        assert f'data-screen="{screen}"' in html, f"{screen} has no nav row"
     assert "<svg" in html, "the process map must be embedded"
-    assert html.count("navbtn") >= 6
 
 
 def test_console_numbers_match_the_pipeline(pipeline):
     """The console and the engine must not drift."""
     cases, rows, findings, quality, div = pipeline
-    html = render_dashboard(cases, rows, findings, quality, div)
+    html = render_dashboard(cases, rows, findings, quality, div,
+                            ledger_path="/nonexistent/a.jsonl")
     assert f"{len(cases):,}" in html
-    assert f">{len(rows)}<" in html
     top = rows[0]
     assert f"<b>{top.variant_id}</b>" in html
-    assert f"{top.n:,}" in html
     for rr in div.violated_rules:
         assert rr.rule.id in html
 
@@ -107,11 +109,12 @@ def test_console_numbers_match_the_pipeline(pipeline):
 def test_console_survives_missing_inputs(pipeline):
     """No spec, no findings, no gate decisions, no quality — all optional."""
     cases, rows, _, _, _ = pipeline
-    html = render_dashboard(cases, rows, [], None, None)
-    assert "No constraint spec supplied" in html
-    assert "No findings fired" in html
-    assert "No gate decisions" in html
-    assert render_dashboard([], [], [], None, None).startswith("<title>")
+    html = render_dashboard(cases, rows, [], None, None,
+                            ledger_path="/nonexistent/a.jsonl")
+    assert "no quality record" in html, "a missing quality record must be said"
+    assert "no spec supplied" in html or "No spec" in html
+    assert render_dashboard([], [], [], None, None,
+                            ledger_path="/nonexistent/a.jsonl").startswith("<title>")
 
 
 def test_hostile_tool_names_are_escaped():
@@ -125,7 +128,8 @@ def test_hostile_tool_names_are_escaped():
            Event("c1", "agent_finish", "agent_finish", 4)]
     cases = abstract(evs)
     rows = variant_table(cases)
-    html = render_dashboard(cases, rows, find_all(cases, rows), None, None)
+    html = render_dashboard(cases, rows, find_all(cases, rows), None, None,
+                            ledger_path="/nonexistent/a.jsonl")
     assert "<script>alert" not in html, "raw script tag reached the page"
     assert "&lt;script&gt;" in html, "the name should still be visible, escaped"
 
@@ -137,25 +141,32 @@ def test_gate_decisions_render_when_present():
                  rule="R-01", message="needs verify_eligibility first"),
            Event("g1", "agent_finish", "agent_finish", 4)]
     cases = abstract(evs)
-    html = render_dashboard(cases, variant_table(cases), [], None, None)
-    assert "BLOCK" in html and "R-01" in html
-    assert "needs verify_eligibility first" in html
-    assert "constraint_violation" in html, "the block payload should be shown"
+    html = render_dashboard(cases, variant_table(cases), [], None, None,
+                            ledger_path="/nonexistent/a.jsonl")
+    assert "R-01" in html
+    assert "needs verify_eligibility first" in html, \
+        "the block message the model received must be visible"
 
 
 def test_session_list_prioritises_the_interesting_cases(pipeline):
     """Violations and blocks first — an operator should not have to hunt."""
     cases, rows, findings, quality, div = pipeline
-    html = render_dashboard(cases, rows, findings, quality, div)
+    html = render_dashboard(cases, rows, findings, quality, div,
+                            ledger_path="/nonexistent/a.jsonl")
     violating = {cid for rr in div.violated_rules for cid in rr.violations}
     assert violating, "fixture should contain violations"
-    first_panel = html.split("class='slist'", 1)[1][:4000]
-    assert any(cid[:18] in first_panel for cid in violating), \
+    sessions = html[html.index('id="s-sessions"'):]
+    first = sessions[:6000]
+    assert any(cid[:18] in first for cid in violating), \
         "a violating session must be near the top of the list"
 
 
 def test_console_marks_sampled_data_as_estimates():
-    """An operator must be able to tell a count from an estimate."""
+    """An operator must be able to tell a count from an estimate.
+
+    The trust line used to print a literal `100% sample`, which is precisely
+    the fabricated number it exists to prevent.
+    """
     spans, _ = generate(40, seed=88)
     events, quality = flatten(to_otlp_docs(spans))
     for e in events:
@@ -165,10 +176,24 @@ def test_console_marks_sampled_data_as_estimates():
     for c in cases:
         c.weight = 10.0
     rows = variant_table(cases)
-    html = render_dashboard(cases, rows, find_all(cases, rows), quality, None)
+    html = render_dashboard(cases, rows, find_all(cases, rows), quality, None,
+                            ledger_path="/nonexistent/a.jsonl")
     assert "sampled" in html, "sampling must be visible, not silent"
     assert "of traffic retained" in html
     assert " of ~" in html, "observed rows and population estimate both shown"
+    assert "100%</b> sample" not in html, "a sampled log is not a full one"
+
+
+def test_unsampled_data_is_not_labelled_an_estimate(pipeline):
+    """The converse: nothing in this log reports a weight, so the console
+    must not imply the counts are estimates."""
+    cases, rows, findings, quality, div = pipeline
+    html = render_dashboard(cases, rows, findings, quality, div,
+                            ledger_path="/nonexistent/a.jsonl")
+    trust = html[html.index('class="trust'):]
+    trust = trust[:trust.index("</div>")]
+    assert "of traffic retained" not in trust
+    assert " of ~" not in html, "no row should claim a population estimate"
 
 
 def test_console_flags_truncated_spans():
@@ -176,5 +201,9 @@ def test_console_flags_truncated_spans():
     events, quality = flatten(to_otlp_docs(spans))
     quality.truncated_spans, quality.dropped_fields = 3, 17
     cases = abstract(events)
-    html = render_dashboard(cases, variant_table(cases), [], quality, None)
-    assert "truncated" in html and "17" in html
+    html = render_dashboard(cases, variant_table(cases), [], quality, None,
+                            ledger_path="/nonexistent/a.jsonl")
+    trust = html[html.index('class="trust'):]
+    trust = trust[:trust.index("</div>")]
+    assert "truncated" in trust and "17" in trust, \
+        "silently dropped fields belong on the trust line, not in a panel"

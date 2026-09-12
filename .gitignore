@@ -23,6 +23,8 @@ demo/shopapp/store/
 demo/shopapp/store.vectors.parquet
 demo/shopapp/*.spheres.json
 demo/shopapp/*.sphere_members.json
+# consoles start.sh writes for your own trace folders
+*-console.html
 out/
 
 # Secrets. Never commit: a key in git history stays there after deletion.

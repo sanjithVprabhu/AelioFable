@@ -146,10 +146,19 @@ def test_proxy_end_to_end_block_and_recover():
     assert served == ["verify_eligibility", "issue_refund"]
 
     spans = g.decision_spans("ses1")
-    assert [s["name"] for s in spans] == ["aelio.gate.decision"] * 3
-    verdicts = [a["value"]["stringValue"] for s in spans for a in s["attributes"]
+    decisions = [s for s in spans if s["name"] == "aelio.gate.decision"]
+    assert [s["name"] for s in decisions] == ["aelio.gate.decision"] * 3
+    verdicts = [a["value"]["stringValue"] for s in decisions for a in s["attributes"]
                 if a["key"] == "aelio.gate.verdict"]
     assert verdicts == ["block", "allow", "allow"]
+
+    # the audit record also carries the surface the session was offered, which
+    # is the only place the tools that never fired are observable
+    inv = [s for s in spans if s["name"] == "aelio.gate.inventory"]
+    assert len(inv) == 1
+    offered = json.loads(next(a["value"]["stringValue"] for a in inv[0]["attributes"]
+                              if a["key"] == "aelio.gate.tools_offered"))
+    assert "issue_refund" in offered and "verify_eligibility" in offered
 
 
 def test_unknown_method_is_clean_error_not_crash():

@@ -9,35 +9,130 @@ from .findings import Finding
 from .variants import VariantRow
 
 CSS = """
-body{margin:0;font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif;background:#f7f5f0;
-     color:#201c15;font-size:14px;line-height:1.55}
-.wrap{max-width:1080px;margin:0 auto;padding:36px 20px 80px}
-h1{font-size:24px;margin:0 0 4px} h2{font-size:17px;margin:36px 0 10px}
-.sub{color:#736d62;margin:0 0 20px}
-.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace}
-.tiles{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}
-.tile{flex:1;min-width:150px;background:#fdfcf8;border:1px solid #e6e1d4;border-radius:10px;
-      padding:12px 16px}
-.tile .k{font-size:10.5px;font-weight:600;letter-spacing:.07em;color:#8a8375;text-transform:uppercase}
-.tile .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
-table{border-collapse:collapse;width:100%;background:#fdfcf8;border:1px solid #e6e1d4;
-      border-radius:10px}
-th{font-size:10.5px;font-weight:600;letter-spacing:.06em;color:#8a8375;text-transform:uppercase;
-   text-align:left;padding:9px 12px;border-bottom:1px solid #e6e1d4;white-space:nowrap}
-td{padding:8px 12px;border-bottom:1px solid #eeeadf;vertical-align:top;
-   font-variant-numeric:tabular-nums}
+:root{color-scheme:dark;
+--ground:#0A0A0A;--surface:#111111;--surface2:rgba(255,255,255,.05);
+--ink:#FFFFFF;--ink70:rgba(255,255,255,.66);--ink45:rgba(255,255,255,.42);
+--hair:rgba(255,255,255,.14);--hair2:rgba(255,255,255,.24);
+--accent:#F5F0E8;--mark:10,10,10;--mark-bg:#FFFFFF;--mark-ink:#0A0A0A;
+--ok:#7FB069;--ok-b:rgba(127,176,105,.45);--warn:#E2B15E;--warn-b:rgba(226,177,94,.45);
+--sans:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
+--mono:'SFMono-Regular',ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme="light"]{color-scheme:light;
+--ground:#FFFFFF;--surface:#FFFFFF;--surface2:rgba(10,10,10,.045);
+--ink:#0A0A0A;--ink70:rgba(10,10,10,.66);--ink45:rgba(10,10,10,.42);
+--hair:rgba(10,10,10,.14);--hair2:rgba(10,10,10,.24);
+--accent:#0A0A0A;--mark:255,255,255;--mark-bg:#0A0A0A;--mark-ink:#FFFFFF;
+--ok:#4C7A38;--ok-b:rgba(76,122,56,.45);--warn:#8A6210;--warn-b:rgba(138,98,16,.45)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink70);font-family:var(--sans);
+font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1080px;margin:0 auto;padding:44px 22px 90px}
+.head{display:flex;align-items:center;gap:14px;margin-bottom:26px}
+canvas.mark{display:block;flex-shrink:0;border-radius:22%;
+background:var(--mark-bg);color:var(--mark-ink)}
+.word{font:700 20px/1 var(--sans);letter-spacing:-.01em;color:var(--ink)}
+.tbtn{margin-left:auto;display:inline-flex;align-items:center;height:28px;padding:0 13px;
+border-radius:100px;border:1px solid var(--hair);background:none;color:var(--ink45);
+cursor:pointer;font:500 10.5px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase}
+.tbtn:hover{color:var(--ink);border-color:var(--hair2)}
+h1{font:700 30px/1.04 var(--sans);letter-spacing:-.02em;color:var(--ink);margin:0 0 8px}
+h2{font:700 12px/1.4 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--ink);
+margin:42px 0 12px}
+.sub{color:var(--ink45);margin:0 0 22px;max-width:62ch}
+.mono{font-family:var(--mono)}
+.tiles{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}
+.tile{flex:1;min-width:158px;background:var(--surface);border:1px solid var(--hair);
+border-radius:6px;padding:15px 17px}
+.tile .k{font:700 10.5px/1.4 var(--mono);letter-spacing:.12em;color:var(--ink45);
+text-transform:uppercase}
+.tile .v{font:700 28px/1.04 var(--sans);letter-spacing:-.02em;color:var(--ink);
+font-variant-numeric:tabular-nums;margin:9px 0 0}
+table{border-collapse:collapse;width:100%;background:var(--surface);border:1px solid var(--hair);
+border-radius:6px;overflow:hidden}
+th{font:700 10.5px/1.4 var(--mono);letter-spacing:.1em;color:var(--ink45);text-transform:uppercase;
+text-align:left;padding:10px 14px;border-bottom:1px solid var(--hair);white-space:nowrap}
+td{padding:9px 14px;border-bottom:1px solid var(--hair);vertical-align:top;font-size:13px;
+color:var(--ink70);font-variant-numeric:tabular-nums}
+td b{color:var(--ink);font-weight:700}
+tr:last-child td{border-bottom:none}
 td.r,th.r{text-align:right}
-.pathchip{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:11px;
-          background:#f1eee5;border:1px solid #e6e1d4;border-radius:4px;padding:1px 5px;margin:1px 2px}
-.tag{display:inline-block;padding:1px 7px;border-radius:4px;font-size:10.5px;font-weight:600}
-.t-critical{background:#f7e2e0;color:#8f1d15}.t-high{background:#f3e4c8;color:#7a4a06}
-.t-medium{background:#e9e5d8;color:#5f594d}.t-low{background:#fff;border:1px solid #ddd7c8;color:#8a8375}
-.t-ok{background:#dcead9;color:#2c5e34}
+tr:hover td{background:var(--surface2)}
 .scroll{overflow-x:auto}
-.finding{background:#fdfcf8;border:1px solid #e6e1d4;border-radius:10px;padding:12px 16px;margin:8px 0}
-.finding b{font-size:14.5px}
-.qbar{height:6px;border-radius:3px;background:#eeeadf;overflow:hidden;max-width:280px}
-.qbar div{height:100%;background:#2e7d4f}
+.pathchip{display:inline-block;font:400 11px/1.55 var(--mono);color:var(--ink70);
+border:1px solid var(--hair);border-radius:4px;padding:1px 6px;margin:1.5px 2px 1.5px 0;
+white-space:nowrap}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:100px;
+border:1px solid var(--hair);background:none;font:500 10.5px/1 var(--mono);letter-spacing:.06em;
+color:var(--ink45);white-space:nowrap;vertical-align:middle}
+.tag i{width:5px;height:5px;border-radius:50%;background:currentColor;flex-shrink:0}
+.t-critical{color:var(--warn);border-color:var(--warn-b)}
+.t-ok{color:var(--ok);border-color:var(--ok-b)}
+.t-high{color:var(--ink);border-color:var(--hair2)}
+.t-medium{color:var(--ink70);border-color:var(--hair)}
+.t-low{color:var(--ink45);border-color:var(--hair)}
+.finding{background:var(--surface);border:1px solid var(--hair);border-radius:6px;
+padding:14px 17px;margin:10px 0}
+.finding b{font:700 15px/1.4 var(--sans);letter-spacing:-.01em;color:var(--ink);margin-left:10px}
+.finding .detail{margin-top:7px;max-width:62ch}
+.finding .srcs{font:400 11px/1.5 var(--mono);color:var(--ink45);margin-top:7px}
+.qbar{height:4px;border-radius:100px;background:var(--surface2);overflow:hidden;
+max-width:280px;margin-top:10px}
+.qbar div{height:100%;background:var(--accent)}
+"""
+
+BOOT = """
+(function(){var r=document.documentElement,t=null;
+try{t=localStorage.getItem('aelio-theme');}catch(e){}
+r.setAttribute('data-theme',t==='light'?'light':'dark');})();
+"""
+
+JS = """
+(function(){
+ var still=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+ var marks=[].slice.call(document.querySelectorAll('canvas.mark')).map(function(cv){
+  var size=parseInt(cv.dataset.size,10)||32,dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.style.width=size+'px';cv.style.height=size+'px';
+  cv.width=size*dpr;cv.height=size*dpr;
+  var ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+  function rand(a,b){return a+Math.random()*(b-a);}
+  var dots=[],n=Math.max(120,Math.round(size*4));
+  for(var i=0;i<n;i++){
+   var tight=Math.random()<0.65;
+   var orbit=tight?Math.pow(Math.random(),3)*0.16:Math.pow(Math.random(),1.8)*0.34;
+   dots.push({angle:Math.random()*Math.PI*2,localAngle:Math.random()*Math.PI*2,
+    localSpeed:rand(0.0045,0.0135)*(Math.random()<0.5?-1:1),baseOrbit:orbit,orbit:orbit,
+    r:tight?rand(0.3,0.7):rand(0.4,1.2),grey:Math.random()<0.45,alpha:rand(0.35,0.95),
+    twinkle:rand(0.5,1.5),phase:Math.random()*Math.PI*2});}
+  return {cv:cv,ctx:ctx,size:size,dots:dots,rgb:'255,255,255'};
+ });
+ function reink(){marks.forEach(function(m){
+  m.rgb=(getComputedStyle(m.cv).getPropertyValue('--mark')||'255,255,255').trim();});}
+ function draw(t){
+  marks.forEach(function(m){
+   var s=m.size,cx=s/2,cy=s/2,ring=s*0.36,ctx=m.ctx;
+   ctx.clearRect(0,0,s,s);
+   for(var i=0;i<m.dots.length;i++){
+    var d=m.dots[i];
+    if(!still)d.localAngle+=d.localSpeed;
+    d.orbit+=(d.baseOrbit-d.orbit)*0.06;
+    var ca=Math.cos(d.angle),sa=Math.sin(d.angle);
+    var ax=cx+ca*ring,ay=cy+sa*ring,rad=Math.cos(d.localAngle)*ring*d.orbit;
+    var z=Math.sin(d.localAngle),depth=0.55+0.45*(z*0.5+0.5);
+    var a=d.alpha*depth*(0.75+0.25*Math.sin(t*0.001*d.twinkle+d.phase));
+    ctx.beginPath();ctx.arc(ax+ca*rad,ay+sa*rad,d.r*depth,0,Math.PI*2);
+    ctx.fillStyle='rgba('+m.rgb+','+(d.grey?a*0.45:a).toFixed(3)+')';
+    ctx.fill();}});
+  if(!still)requestAnimationFrame(draw);}
+ if(marks.length){reink();if(still)draw(0);else requestAnimationFrame(draw);}
+ var r=document.documentElement,btn=document.getElementById('themebtn');
+ if(!btn)return;
+ function label(){btn.textContent=r.getAttribute('data-theme')==='light'?'Dark':'Light';}
+ label();
+ btn.addEventListener('click',function(){
+  r.setAttribute('data-theme',r.getAttribute('data-theme')==='light'?'dark':'light');
+  try{localStorage.setItem('aelio-theme',r.getAttribute('data-theme'));}catch(e){}
+  label();reink();if(still)draw(0);});
+})();
 """
 
 
@@ -68,10 +163,14 @@ def render(cases: list[Case], rows: list[VariantRow], findings: list[Finding],
     total_spend = sum(r.spend for r in rows)
     total_tokens = sum(c.tokens for c in cases)
     h = [f"<title>{escape(title)}</title>"
+         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+         "<link rel='preconnect' href='https://fonts.gstatic.com' crossorigin>"
          "<link rel='stylesheet' href='https://fonts.googleapis.com/css2?"
-         "family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600"
-         "&display=swap'>"
-         f"<style>{CSS}</style><div class='wrap'>"]
+         "family=Hanken+Grotesk:wght@400;500;700;800&display=swap'>"
+         f"<style>{CSS}</style><script>{BOOT}</script><div class='wrap'>"]
+    h.append("<div class='head'><canvas class='mark' data-size='32'></canvas>"
+             "<span class='word'>Aelio.</span>"
+             "<button class='tbtn' id='themebtn' type='button'>Light</button></div>")
     h.append(f"<h1>{escape(title)}</h1>")
     h.append(f"<p class='sub'>{len(cases):,} cases &middot; {len(rows)} behavioural variants "
              "&middot; tokens primary, dollars derived</p>")
@@ -111,9 +210,12 @@ def render(cases: list[Case], rows: list[VariantRow], findings: list[Finding],
     for f in findings:
         cost = f" &middot; impact {_cost(f.impact_cost)}" if f.impact_cost is not None else ""
         sessions = ", ".join(escape(s) for s in f.sample_cases[:3])
-        h.append(f"<div class='finding'><span class='tag t-{f.severity}'>{f.severity.upper()}</span> "
-                 f"<b>{escape(f.title)}</b><br>{escape(f.detail)}{cost}"
-                 f"<br><span class='mono' style='font-size:11px;color:#8a8375'>sessions: {sessions}</span></div>")
+        pip = "<i></i>" if f.severity == "critical" else ""
+        h.append(f"<div class='finding'>"
+                 f"<span class='tag t-{f.severity}'>{pip}{f.severity.upper()}</span>"
+                 f"<b>{escape(f.title)}</b>"
+                 f"<div class='detail'>{escape(f.detail)}{cost}</div>"
+                 f"<div class='srcs'>sessions: {sessions}</div></div>")
 
     if divergence is not None:
         h.append("<h2>Divergence: declared vs observed</h2>")
@@ -121,8 +223,8 @@ def render(cases: list[Case], rows: list[VariantRow], findings: list[Finding],
                  "<th class='r'>Applicable</th><th class='r'>Held</th><th class='r'>Violations</th></tr>")
         for rr in divergence.declared:
             held = rr.held_ratio
-            tag = ("<span class='tag t-ok'>0</span>" if not rr.violations else
-                   f"<span class='tag t-critical'>{len(rr.violations):,}</span>")
+            tag = ("<span class='tag t-ok'><i></i>0</span>" if not rr.violations else
+                   f"<span class='tag t-critical'><i></i>{len(rr.violations):,}</span>")
             h.append(f"<tr><td class='mono'><b>{escape(rr.rule.id)}</b></td>"
                      f"<td>{escape(rr.rule.describe())}</td><td class='r'>{rr.applicable:,}</td>"
                      f"<td class='r'>{'n/a' if held is None else f'{held:.2%}'}</td>"
@@ -137,5 +239,5 @@ def render(cases: list[Case], rows: list[VariantRow], findings: list[Finding],
                          f"<td class='r'>{m.confidence:.1%}</td></tr>")
             h.append("</table></div>")
 
-    h.append("</div>")
+    h.append(f"</div><script>{JS}</script>")
     return "\n".join(h)

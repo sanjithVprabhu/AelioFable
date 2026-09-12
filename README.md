@@ -45,7 +45,9 @@ aelio analyze events.parquet --spec constraints.yaml --dashboard console.html
   size:    8.68 MB raw -> 0.04 MB stored (0.4% of the raw spool)
 ```
 
-Twenty-two columns, stable order, `source` keeping the provenance of every row.
+Thirty-six columns, stable order, `source` keeping the provenance of every row
+and `version` / `prompt_version` keeping the change attribution a deploy diff
+needs.
 The content-bearing attributes are dropped at normalization rather than stored
 and ignored, which is why the store is ~200x smaller than the spool and why
 message text never reaches disk. It is a plain Parquet file, so DuckDB,
@@ -55,6 +57,179 @@ ClickHouse, pandas and Spark read it without an ingest job:
 SELECT source, activity, count(*) FROM read_parquet('events.parquet')
 WHERE kind = 'execute_tool' GROUP BY 1, 2;
 ```
+
+## The console: insight, preview, apply, verify
+
+`--dashboard` writes a seven-screen console — Overview, Money, Reliability,
+Behaviour, Policy, Sessions, Actions — built around actions rather than charts.
+Every finding ends in a button, and no Class A/B button applies anything: it
+opens a preview drawer that **dry-runs the change by replaying your historical
+cases through the real `aelio_gate.Gate`**, the same engine that would enforce
+it. The preview cannot drift from the enforcement, because it is the
+enforcement.
+
+The drawer reports cases affected, the calls it would have blocked, the saving
+with its arithmetic shown, and — displayed even when it is bad — the
+**false-positive risk**: blocks that would have landed in sessions that
+succeeded anyway. A gate that hides its own false positives gets switched off
+in week two.
+
+### Severity is computed, never authored
+
+A finding cannot talk itself up. Each generator reports only what it measured,
+and `aelio/severity.py` assigns the band from two independent axes, because
+money alone and harm alone are each wrong:
+
+- **S0–S3, the financial band** — the finding's share of annualised spend, with
+  an absolute floor so a pilot deployment never screams about three dollars.
+- **H0–H3, the harm band** — a property of the *finding type*, shipped as data
+  in a registry. An irreversible external effect (a refund issued without
+  verification) is H3 whatever it cost; internal token waste is H1 however
+  large.
+
+`severity = max(S, H)`. Ranking is a different number again:
+
+```
+rank_score = impact_annualised × harm_multiplier × confidence ÷ effort_weight
+```
+
+Effort in the denominator means a cheap fix outranks an equally valuable
+expensive one — it is the one you will actually do today. Confidence is the
+**Wilson score lower bound** at 95%, so a finding seen twice in thirty cases
+reads `low` and says so on the card. Below thirty cases no percentage renders
+anywhere: suppressing your own charts at low n is a trust feature.
+
+Findings under the materiality floor do not render at all; they are counted
+behind a disclosure. A findings list that cries about three cents trains you to
+ignore it.
+
+### The tile contract
+
+A number earns a KPI tile only if it can miss — there is a target or a prior
+period — **and** Aelio ships an action that moves it. Counts that fail the test
+(cases, variants, spans, tokens) live in the context bar, not as tiles. The five
+that pass each render label, value, **basis**, comparison and a CTA, and a tile
+in warn or bad swaps its navigational link for the specific fix.
+
+The important one is **wasted spend**: a single figure that is by construction
+entirely recoverable, summed from abandoned sessions, loop tax, cache misses,
+unused tool schemas and redundant retries. Any addend whose inputs are unknown
+is **excluded from the sum and named on the tile** — never silently treated as
+zero.
+
+```sh
+aelio analyze ./spool --spec rules.yaml --dashboard console.html \
+  --ledger actions.jsonl --targets targets.json --tools tools.json
+```
+
+Targets are yours to set; until one exists the tile says `no target set` and
+renders neutral, never green.
+
+### Applying is a CLI verb, not a button
+
+The console is a static file and will not edit your repo behind your back, so
+the drawer hands you the exact command:
+
+```sh
+aelio apply --insight loop-tax --target C-LOOP --mode observe \
+  --metric tool_repeats_per_case --predicted 0.36 --ledger actions.jsonl
+aelio dismiss --insight cache-destruction --reason expected --ledger actions.jsonl
+aelio revert  --id C-LOOP-1757... --ledger actions.jsonl
+```
+
+That ledger closes the loop. The next render reads it back: a finding whose fix
+is applied shows `Applied 4 d ago · observe` instead of a repeat button, the
+Overview ribbon carries **saved to date** from observed impact only, and the
+Actions screen shows predicted against observed per action — computed across
+the windows either side of the apply timestamp, normalised per case so a change
+in traffic volume cannot masquerade as a saving. Until enough traffic has run
+past it the column reads `measuring… (3 more days)`, never a premature number.
+When observed diverges from predicted by more than half, Aelio says so on its
+own screen.
+
+**A rule cannot reach `block` without an `observe` run on record** — the drawer
+refuses it and so does the CLI, because a rule whose false-positive rate has
+never been measured on live traffic has no business blocking anything.
+
+Two guardrails worth stating plainly. Whole-case rules (`response`, `init`)
+preview as **detection only**: "X eventually follows Y" cannot be decided at the
+moment of a call, because what it requires has not happened yet, so Aelio flags
+those sessions rather than offering to block them. And every figure the console
+cannot compute renders as `unknown` with the missing attribute named — never
+`0`, never a dash. Partial pricing marks every derived money figure with `~`.
+
+### The process map
+
+The Behaviour screen's map is laid out rather than drawn: a layered pass
+assigns columns by longest path from `start`, a layer-sweep pass minimises
+crossings, and every edge is routed as an **orthogonal polyline through its own
+port**, so no two transitions enter a node at the same point. Stroke width is
+compressed (`1 + 3·√share`, capped at 4px) and volume is carried as much by
+opacity as by width, which keeps heavy edges from merging into slabs.
+
+At rest the map is quiet: three edge labels, no colour but the cream modal
+path. Hover is the information channel — everything non-adjacent drops to 10%,
+labels appear on every adjacent edge, and the card reports what a raw count
+cannot:
+
+```
+send_reply → no terminal activity
+10 cases                                   25.0%
+of everything leaving send_reply           25.0%
+of everything entering no terminal activity 100.0%
+```
+
+Those two shares are computed server-side, because deriving them in the browser
+from a coverage-filtered edge set gives percentages that are quietly wrong.
+
+Two structural additions. A **`no terminal activity` sink** makes the sessions
+that replied and never closed a node you can click, instead of a subtraction
+the reader has to notice. And **flow conservation is checked on every render** —
+where a node's inbound and outbound case counts disagree the node carries a
+`⚠ ±n` chip and the panel header says so, because that gap is usually spans
+dropped before ingest and is worth chasing rather than hiding.
+
+An **edge coverage slider** defaults to 80% of cases and names what it hid; the
+answer to a dense graph is fewer edges, not thinner ones. `View as table`
+renders the same node and edge data for anyone who would rather read it.
+
+The canvas carries its own navigation: zoom in and out (bounded 40%–250%, the
+buttons disabling at the limits), a level readout that resets to 1:1 when
+clicked, fit-to-view, an `Expand` control that roughly doubles the canvas, and
+a **minimap** whose viewport rectangle tracks where you are and can be dragged
+to pan. A position monitor reads `x y · zoom` in the corner. Wheel zooms, drag
+pans, double-click fits, and with the canvas focused `+` `-` `0` `1` and the
+arrow keys do the same from the keyboard.
+
+## Light and dark
+
+Both themes ship, chosen from a segmented switch in the top bar — both options
+visible, the active one filled, so the control says what it will do before you
+press it. The choice persists in `localStorage` and a first visit follows the
+OS preference. The theme is applied before first paint, so a light-theme reader
+never sees a dark flash.
+
+Light is not the dark palette with the numbers flipped. Two things had to
+change for it to read:
+
+- **Cards need a ground to sit on.** Surfaces stay pure white per the brand, but
+  the page behind them is a warm off-white from the cream family. With both at
+  `#FFFFFF` the only thing separating a card from the page was a hairline.
+- **The mark is a badge that inverts.** Following the brand's monogram rule, it
+  is a white disc with a dark particle ring on dark, and a dark disc with a
+  light ring on light — the ring inset so the disc keeps a clean margin.
+- **The opacity ladder is retuned, not mirrored.** Black at 42% on white is
+  perceptibly weaker than white at 42% on near-black — 3.0:1 against 4.2:1 —
+  so each step moves up (`--hair` to 20%, `--ink-45` to 52%) to hold the same
+  relationship the brand intends. Status hues darken for the same reason, and
+  their tag borders derive from the active theme's hue rather than a hardcoded
+  one.
+
+One deliberate exception: **code, YAML and trace surfaces stay `#0D0D0D` in
+both themes.** The brand pins the syntax token colours to that surface and they
+are illegible on white. Nothing painted onto those surfaces may use a theme
+token — there is a test enforcing it, because that is exactly how the `fix`
+label went invisible the first time.
 
 ## Enforcement (aelio-gate)
 
@@ -89,7 +264,9 @@ model never sees the option. After it requests a `tools/call`, value, freshness
 and cost rules are checked, and a blocked call **never reaches your tool
 server**; the harness gets a structured error the model can read and recover
 from, never a crash. Every decision is written back as an
-`aelio.gate.decision` span, so enforcement generates its own audit record.
+`aelio.gate.decision` span, so enforcement generates its own audit record — alongside
+an `aelio.gate.inventory` span naming the full tool surface the session was
+offered, which is the only place the tools that *never* fire are observable.
 
 **Scope rules to a conversation.** Sequence state — has `verify_eligibility`
 run, how many times in a row has this tool been called — describes one

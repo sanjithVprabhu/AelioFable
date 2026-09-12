@@ -20,6 +20,9 @@ shop-demo = [
   "starlette>=0.40,<0.48",
   "uvicorn>=0.30",
 ]
+# The shop demo drives a real pydantic-ai agent (on a deterministic
+# FunctionModel, so it needs no API key). The library itself never imports it.
+demo = ["pydantic-ai>=1"]
 
 [project.scripts]
 aelio = "aelio.cli:main"
@@ -31,6 +34,17 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["aelio", "aelio_gate"]
+
+# CI installed ruff unpinned, so a release that widened the default rule set
+# failed a build nobody had touched. The rules are stated here instead: this
+# is the set the codebase has always been clean against, and it changes when
+# we change it rather than when a linter ships.
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

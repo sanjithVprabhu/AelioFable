@@ -64,8 +64,16 @@ COLUMNS: tuple[tuple[str, str], ...] = (
     ("content_hash", "string"),   # identity of a stored conversation message
     ("context_hashes", "string"), # JSON hash list of what a model call was sent
     ("tool_hashes", "string"),    # JSON hash list of the tools it was offered
+    ("ts_end", "int64"),          # span end; 0 = the source gave no duration
+    ("version", "string"),        # service.version
+    ("env", "string"),            # deployment.environment
+    ("prompt_version", "string"),  # aelio.prompt_version
+    ("tenant", "string"),         # tenant.id
+    ("user", "string"),           # enduser.id / user.id
+    ("channel", "string"),
+    ("latency_us", "double"),     # gate decision cost
 )
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 _EVENT_FIELDS = {f.name for f in dataclass_fields(Event)}
 
 

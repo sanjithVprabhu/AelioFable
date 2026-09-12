@@ -15,6 +15,7 @@ from .sampling import SamplingState, adjusted_count
 
 LOOP_MARK = " ⟲"  # appended to an activity when consecutive repeats collapse
 GATE_SPAN = "aelio.gate.decision"
+INVENTORY_SPAN = "aelio.gate.inventory"
 
 #: OTLP encodes span status either numerically or by enum name.
 _STATUS_ERROR = (2, "2", "STATUS_CODE_ERROR")
@@ -123,6 +124,25 @@ def span_failure(span: dict) -> tuple[bool, str | None]:
     return bool(failed or etype), (str(etype) if etype else None)
 
 
+def _res_attr(resource: dict, *keys: str):
+    for a in resource.get("attributes", []):
+        if a.get("key") in keys:
+            v = a.get("value", {})
+            if not isinstance(v, dict):
+                return v
+            for k in ("stringValue", "string_value"):
+                if k in v:
+                    return v[k]
+    return None
+
+
+def _first_str(span: dict, resource: dict, *keys: str) -> str | None:
+    v = attr_value(span, *keys)
+    if v is None:
+        v = _res_attr(resource, *keys)
+    return str(v) if v is not None else None
+
+
 @dataclass
 class Event:
     case_id: str
@@ -131,6 +151,7 @@ class Event:
     kind: str
     activity: str        # tool name for execute_tool, else kind
     ts: int
+    ts_end: int = 0      # span end; 0 when the source gave us no duration
     in_tokens: int | None = None
     out_tokens: int | None = None
     cached_tokens: int | None = None
@@ -141,6 +162,7 @@ class Event:
     verdict: str | None = None   # gate_decision: allow | warn | block
     rule: str | None = None      # gate_decision: rule id
     message: str | None = None   # gate reason, or prompt text for prompt events
+    latency_us: float | None = None   # gate_decision: how long the gate took
     # provenance — which convention this was normalized from, and the raw ids
     source: str | None = None
     trace_id: str | None = None
@@ -185,6 +207,21 @@ class Event:
     #: claim wrong, and error-biased tail policies make it wrong in the worst
     #: possible direction.
     weight: float = 1.0
+    # Change attribution, read off the resource. `prompt_version` cannot be
+    # backfilled after the fact, which is why it is captured from day one.
+    version: str | None = None          # service.version
+    env: str | None = None              # deployment.environment
+    prompt_version: str | None = None   # aelio.prompt_version
+    # Who the work was for. Identifiers only — never a name or an address.
+    tenant: str | None = None           # tenant.id
+    user: str | None = None             # enduser.id / user.id
+    channel: str | None = None          # channel
+
+    @property
+    def duration_ms(self) -> float | None:
+        """None, never 0 — a span with no end is unknown, not instantaneous."""
+        return None if not self.ts_end or self.ts_end <= self.ts else \
+            (self.ts_end - self.ts) / 1e6
 
 
 @dataclass
@@ -219,9 +256,17 @@ class Quality:
 
 
 def iter_spans(doc: dict):
+    for span, _resource in iter_spans_with_resource(doc):
+        yield span
+
+
+def iter_spans_with_resource(doc: dict):
+    """Spans paired with their resource, which carries service.version et al."""
     for rs in doc.get("resourceSpans") or doc.get("resource_spans") or []:
+        resource = rs.get("resource") or {}
         for ss in rs.get("scopeSpans") or rs.get("scope_spans") or []:
-            yield from ss.get("spans", [])
+            for span in ss.get("spans", []):
+                yield span, resource
 
 
 # OpenInference (Arize Phoenix) uses its own namespace with no gen_ai.* keys at
@@ -239,7 +284,8 @@ def convention(span: dict) -> str:
     OTel-native instrumentations all emit it with different semantics. Route on
     a marker attribute instead, most specific first.
     """
-    if attr_value(span, "aelio.gate.verdict") or span.get("name") == GATE_SPAN:
+    if (attr_value(span, "aelio.gate.verdict") or attr_value(span, "aelio.gate.tools_offered")
+            or span.get("name") in (GATE_SPAN, INVENTORY_SPAN)):
         return "aelio_gate"
     if attr_value(span, "openinference.span.kind"):
         return "openinference"
@@ -279,6 +325,8 @@ def _rich_activity(span: dict, op: str) -> str:
 
 
 def _operation(span: dict) -> str | None:
+    if span.get("name") == INVENTORY_SPAN or attr_value(span, "aelio.gate.tools_offered"):
+        return "tool_inventory"
     if span.get("name") == GATE_SPAN or attr_value(span, "aelio.gate.verdict"):
         return "gate_decision"
     op = attr_value(span, "gen_ai.operation.name")
@@ -297,7 +345,20 @@ def _operation(span: dict) -> str | None:
 def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
     """OTLP JSON documents -> flat event log ordered by (case, time)."""
     q = Quality()
-    spans = [s for d in docs for s in iter_spans(d)]
+    pairs = [p for d in docs for p in iter_spans_with_resource(d)]
+    spans = [s for s, _ in pairs]
+    # A span may carry the change attributes itself; otherwise inherit the
+    # resource's. Both are read, span wins.
+    origin: dict[int, dict] = {}
+    for s, res in pairs:
+        origin[id(s)] = {
+            "version": _first_str(s, res, "service.version"),
+            "env": _first_str(s, res, "deployment.environment", "deployment.environment.name"),
+            "prompt_version": _first_str(s, res, "aelio.prompt_version"),
+            "tenant": _first_str(s, res, "tenant.id", "tenant_id"),
+            "user": _first_str(s, res, "enduser.id", "user.id", "end_user.id"),
+            "channel": _first_str(s, res, "channel", "channel.name"),
+        }
     q.spans_total = len(spans)
     log_fail, trace_fail, q.log_exceptions = log_failures(docs)
     joined_logs: set = set()
@@ -335,7 +396,8 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
                 "span_id": s.get("spanId") or None,
                 "failed": fail, "error_type": etype,
                 "weight": q.sampling.observe(
-                    adjusted_count(s.get("traceState") or s.get("trace_state")))}
+                    adjusted_count(s.get("traceState") or s.get("trace_state"))),
+                **origin[id(s)]}
         _dropped = sum(int(s.get(k) or 0) for k in
                        ("droppedAttributesCount", "dropped_attributes_count",
                         "droppedEventsCount", "dropped_events_count",
@@ -353,7 +415,7 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
         prov["duration_ns"] = max(0, end - start) or None
         if op == "invoke_agent":
             # a run's failure belongs on the finish, not on the start
-            events.append(Event(case, "agent_start", "agent_start", start,
+            events.append(Event(case, "agent_start", "agent_start", start, start,
                                 **{**prov, "failed": False, "error_type": None}))
             fin = dict(prov)
             # an exception logged against the trace but no span failed the run
@@ -362,7 +424,7 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
                 joined_logs.add(tid)
                 fin["failed"] = True
                 fin["error_type"] = fin.get("error_type") or trace_fail[tid]
-            events.append(Event(case, "agent_finish", "agent_finish", end,
+            events.append(Event(case, "agent_finish", "agent_finish", end, end,
                                 outcome=trace_outcome.get(tid), **fin))
         elif op == "chat":
             # Three generations of naming, plus OpenInference's llm.* namespace.
@@ -385,7 +447,7 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
             q.llm_spans += 1
             if tin is not None and tout is not None:
                 q.llm_spans_with_usage += 1
-            events.append(Event(case, "call_llm", "call_llm", start,
+            events.append(Event(case, "call_llm", "call_llm", start, end,
                                 in_tokens=tin, out_tokens=tout, cached_tokens=cached,
                                 provider=str(provider) if provider else None,
                                 model=str(model) if model else None,
@@ -403,10 +465,18 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
                     rh = [tuple(x) for x in json.loads(rh)]
                 except (json.JSONDecodeError, TypeError, ValueError):
                     rh = None
-            events.append(Event(case, "execute_tool", str(tool), start,
+            events.append(Event(case, "execute_tool", str(tool), start, end,
                                 args=attr_value(s, "gen_ai.tool.call.arguments",
                                                 "tool.parameters", "input.value"),
                                 result_hashes=rh or None, **prov))
+        elif op == "tool_inventory":
+            # Not a step in the case: the surface the session was offered.
+            sid = attr_value(s, "session.id")
+            if tid not in trace_session and sid:
+                case = str(sid)
+                q.orphan_spans -= 1
+            events.append(Event(case, "tool_inventory", "tool_inventory", start, end,
+                                args=attr_value(s, "aelio.gate.tools_offered"), **prov))
         elif op == "gate_decision":
             # Enforcement writing its own audit record back into the trace.
             # Prefer the trace the decision was made inside (so it lands on the
@@ -417,10 +487,11 @@ def flatten(docs: list[dict]) -> tuple[list[Event], Quality]:
                 case = str(sid)
                 q.orphan_spans -= 1        # named by session, not an orphan
             events.append(Event(case, "gate_decision",
-                                str(attr_value(s, "gen_ai.tool.name") or "?"), start,
+                                str(attr_value(s, "gen_ai.tool.name") or "?"), start, end,
                                 verdict=str(attr_value(s, "aelio.gate.verdict") or ""),
                                 rule=(str(attr_value(s, "aelio.gate.rule") or "") or None),
                                 message=(str(attr_value(s, "aelio.gate.message") or "") or None),
+                                latency_us=attr_value(s, "aelio.gate.latency_us"),
                                 **prov))
         elif op == "tool_schema":
             # Structure, not content: what the agent could be asked to do.

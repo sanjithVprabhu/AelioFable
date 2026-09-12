@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import threading
 import time
 from dataclasses import dataclass, field
@@ -14,6 +15,10 @@ class SessionState:
     facts: dict[str, tuple[float, int]] = field(default_factory=dict)  # name -> (value, ts_ns)
     fact_ts: dict[str, int] = field(default_factory=dict)      # tool -> last-run ts_ns
     tokens: int = 0
+    # Every tool the upstream server ever offered this session, withheld or
+    # not. The gate is the only component that sees the full inventory, so it
+    # is the only one that can tell you which tools never fire.
+    offered: set[str] = field(default_factory=set)
     decisions: list[dict] = field(default_factory=list)
     lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
@@ -85,6 +90,7 @@ class Gate:
         the option, the gentler intervention."""
         s = self.session(session_id)
         with s.lock:
+            s.offered.update(tools)
             out = []
             for t in tools:
                 if any(self._sequence_block(r, s, t) for r in self.rules):
@@ -115,9 +121,15 @@ class Gate:
         args = args or {}
         ts = ts_ns if ts_ns is not None else _now_ns()
         with s.lock:
+            t0 = time.perf_counter_ns()
             d = self._decide(s, tool, args, ts)
+            # How long the gate itself took. This is the first question every
+            # technical evaluation asks, and Aelio is the only one who can
+            # answer it — there is no upstream to blame for not knowing.
+            latency_us = (time.perf_counter_ns() - t0) / 1000.0
             rec = self._decision_record(s, tool, d, ts)
             rec["trace_id"] = trace_id
+            rec["latency_us"] = latency_us
             s.decisions.append(rec)
             return d
 
@@ -186,7 +198,8 @@ class Gate:
 
     def _decision_record(self, s: SessionState, tool: str, d: Decision, ts: int) -> dict:
         return {"ts": ts, "session": s.session_id, "tool": tool,
-                "verdict": d.verdict, "rule": d.rule_id, "message": d.message}
+                "verdict": d.verdict, "rule": d.rule_id, "message": d.message,
+                "latency_us": 0.0}
 
     @staticmethod
     def _span(rec: dict) -> dict:
@@ -199,18 +212,41 @@ class Gate:
                 {"key": "aelio.gate.message", "value": {"stringValue": rec["message"] or ""}},
                 {"key": "gen_ai.tool.name", "value": {"stringValue": rec["tool"]}},
                 {"key": "session.id", "value": {"stringValue": rec["session"]}},
+                {"key": "aelio.gate.latency_us",
+                 "value": {"doubleValue": float(rec.get("latency_us") or 0.0)}},
             ],
         }
         if rec.get("trace_id"):
             span["traceId"] = rec["trace_id"]
         return span
 
+    def _inventory_span(self, s: SessionState) -> dict | None:
+        """The tool surface this session was offered, as one span.
+
+        Downstream this is what turns "4 of 12 tools never fired" from a guess
+        into a measurement: the traces alone only ever show the tools that ran.
+        """
+        if not s.offered:
+            return None
+        ts = str(s.decisions[0]["ts"] if s.decisions else _now_ns())
+        return {
+            "name": "aelio.gate.inventory",
+            "startTimeUnixNano": ts, "endTimeUnixNano": ts,
+            "attributes": [
+                {"key": "aelio.gate.tools_offered",
+                 "value": {"stringValue": json.dumps(sorted(s.offered))}},
+                {"key": "session.id", "value": {"stringValue": s.session_id}},
+            ],
+        }
+
     def decision_spans(self, session_id: str) -> list[dict]:
         """Every gate decision as an OTel-shaped span — enforcement writes its
-        own audit record."""
+        own audit record — plus the tool inventory it was offered."""
         s = self.session(session_id)
         with s.lock:
-            return [self._span(rec) for rec in s.decisions]
+            spans = [self._span(rec) for rec in s.decisions]
+            inv = self._inventory_span(s)
+        return spans + ([inv] if inv else [])
 
     def all_decision_spans(self) -> list[dict]:
         """Decision spans across every session held by this gate."""
