@@ -24,7 +24,8 @@ from . import workflows as wfmod
 from .analytics import Analytics
 from .assembly import Assembler
 from .catalog import CatalogError, Workspace, dumps, loads, new_id, now_ns
-from .control import Dispatcher, PolicyGate, describe_rule, reconcile_all, validate_rule
+from .control import (Dispatcher, PolicyGate, describe_rule, reconcile_all, shutdown_pool,
+                      validate_rule)
 from .demo import agent as demo_agent
 from .demo.tools import registry as demo_registry
 from .demo.world import World
@@ -1934,11 +1935,17 @@ class Services:
         os.makedirs(d, exist_ok=True)
         return d
 
-    def shutdown(self) -> None:
-        self.jobs.shutdown(wait=True)
+    def shutdown(self, timeout_s: float = 10.0) -> dict:
+        """Bounded shutdown (IV02): cancel in-flight runs cooperatively, wait at most
+        `timeout_s` for jobs, cancel queued tool work and never wait on abandoned
+        calls. The report says what was still running."""
         for ev in list(self._inflight.values()):
             ev.set()
+        report = {"jobs": self.jobs.shutdown(wait=True, timeout_s=timeout_s),
+                  "tools": shutdown_pool()}
         self.catalog.close()
+        self.shutdown_report = report
+        return report
 
 
 class _Collector:

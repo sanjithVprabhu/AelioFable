@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 
-from ..tools import Registry, ToolError, ToolSpec
+from ..tools import Registry, ToolError, ToolSpec, check_deadline, remaining_s
 
 PRODUCT = {"type": "object", "required": ["id", "name", "category", "price", "in_stock",
                                           "features"],
@@ -117,8 +118,16 @@ def check_refund_eligibility(world, args: dict):
 
 
 def issue_refund(world, args: dict):
-    """Side-effecting and idempotent: the key is enforced by a UNIQUE constraint."""
+    """Side-effecting and idempotent: the key is enforced by a UNIQUE constraint.
+
+    Cooperative (IV02): the SQLite busy wait is bounded by the attempt's
+    remaining time, and the deadline is checked immediately before the write,
+    so a refund that runs out of time provably did not happen. Once the INSERT
+    commits, the refund happened, whatever the clock says."""
     c = world.conn()
+    rem = remaining_s()
+    if rem is not None:
+        c.execute(f"PRAGMA busy_timeout = {max(1, int(rem * 1000))}")
     row = c.execute("SELECT * FROM orders WHERE order_id=?", (args["order_id"],)).fetchone()
     if row is None:
         raise ToolError("no such order", category="not_found", business=True)
@@ -128,8 +137,17 @@ def issue_refund(world, args: dict):
         return {"refund_id": existing[0], "order_id": args["order_id"], "replayed": True}
     if c.execute("SELECT 1 FROM refunds WHERE order_id=?", (args["order_id"],)).fetchone():
         raise ToolError("order already refunded", category="conflict", business=True)
-    cur = c.execute("INSERT INTO refunds(order_id, amount, idempotency_key) VALUES (?,?,?)",
-                    (args["order_id"], row["total"], args["idempotency_key"]))
+    check_deadline("the refund write")
+    try:
+        cur = c.execute("INSERT INTO refunds(order_id, amount, idempotency_key) "
+                        "VALUES (?,?,?)",
+                        (args["order_id"], row["total"], args["idempotency_key"]))
+    except sqlite3.OperationalError as e:
+        if "locked" not in str(e) and "busy" not in str(e):
+            raise
+        # The bounded busy wait expired: the INSERT never committed.
+        raise ToolError("the refund store stayed locked until the deadline; nothing was "
+                        "written", category="deadline") from None
     if world.take_fault("crash_after_refund_write"):
         raise ToolError("connection lost after the write was sent", category="uncertain",
                         transient=False)
@@ -187,5 +205,6 @@ def registry() -> Registry:
                                    "idempotency_key": {"type": "string"}}},
                    s, side_effect=True, idempotent=True, resource_arg="order_id",
                    writes=("refunds",), max_retries=0, reconcile=reconcile_refund,
+                   isolation="cooperative",
                    description="Refund an order (idempotent by key)"))
     return r

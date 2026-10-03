@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 
 from . import policycore
 from .catalog import dumps, loads, new_id, now_ns
-from .tools import Registry, SchemaError, ToolError, validate
+from .tools import Registry, SchemaError, ToolError, set_deadline, validate
 
 RULE_TYPES = ("requires_predicate", "deny_tool", "max_calls", "eventually")
 ENFORCEABLE = ("requires_predicate", "deny_tool", "max_calls")
@@ -59,15 +59,26 @@ def _proc_call(fn, args, q):  # pragma: no cover - runs in the worker process
         q.put(("error", f"{type(e).__name__}: {e}"))
 
 
-def invoke(spec, world, args, timeout_s: float):
-    """Run one tool attempt under an effective timeout, honestly labelled.
+def invoke(spec, world, args, timeout_s: float, on_late=None):
+    """Run one tool attempt under an effective timeout, honestly labelled (IV02).
 
-    inline: runs in the caller (local fixture writes; no hard stop).
-    thread: bounded worker; on timeout the call is abandoned (not killed) and
-            counts against ORPHAN_LIMIT until it actually finishes.
-    process: killable worker; terminated on timeout."""
+    cooperative: runs in the caller with the absolute deadline published to
+                 the tool (`tools.check_deadline`/`remaining_s`); it checks it
+                 before its effect and bounds its own waits.
+    inline:      runs in the caller with no bound (read-only tools only).
+    thread:      bounded worker. Work still queued at the deadline is cancelled
+                 and never runs (`not_started`); a call already running is
+                 abandoned (not killed) and counts against ORPHAN_LIMIT until it
+                 finishes. `on_late(future)` is called with its eventual outcome.
+    process:     killable worker; terminated on timeout."""
     if timeout_s <= 0:
         raise ToolError("no time left before the deadline", category="timeout")
+    if spec.isolation == "cooperative":
+        set_deadline(time.monotonic() + timeout_s)
+        try:
+            return spec.fn(world, args)
+        finally:
+            set_deadline(None)
     if spec.isolation == "inline":
         return spec.fn(world, args)
     if spec.isolation == "process":
@@ -85,6 +96,9 @@ def invoke(spec, world, args, timeout_s: float):
                             category="timeout", transient=True) from None
         finally:
             p.join(2)
+            if p.is_alive():
+                p.kill()
+                p.join(1)
         if kind == "ok":
             return val
         if kind == "tool_error":
@@ -100,16 +114,37 @@ def invoke(spec, world, args, timeout_s: float):
     try:
         return fut.result(timeout=timeout_s)
     except FutTimeout:
+        if fut.cancel():
+            raise ToolError(f"timed out after {timeout_s:.3g}s while queued; the call never "
+                            "started", category="not_started", transient=True) from None
         with _POOL_LOCK:
             _orphans["n"] += 1
 
-        def _done(_f):
+        def _done(f):
             with _POOL_LOCK:
                 _orphans["n"] -= 1
+            if on_late is not None:
+                try:
+                    on_late(f)
+                except Exception:  # noqa: BLE001 - late bookkeeping never raises into a worker
+                    pass
         fut.add_done_callback(_done)
         raise ToolError(f"timed out after {timeout_s:.3g}s; the worker thread was abandoned "
                         "(not killed) and its late result is discarded", category="timeout",
                         transient=True) from None
+
+
+def shutdown_pool() -> dict:
+    """Bounded shutdown: cancel queued work, never wait on abandoned calls.
+
+    Returns how many abandoned calls were still running; they are not killed
+    (threads cannot be), and their late outcomes stay non-authorising."""
+    with _POOL_LOCK:
+        pool = _POOL.pop() if _POOL else None
+        running = _orphans["n"]
+    if pool is not None:
+        pool.shutdown(wait=False, cancel_futures=True)
+    return {"abandoned_running": running}
 
 
 @dataclass
@@ -398,8 +433,13 @@ class Dispatcher:
         resource = spec.resource(args)
         family = self.family_of(ctx)
         lock = ctx.gate.lock_for(f"{ctx.task_id}|{resource}") if resource else None
-        if lock:
-            lock.acquire()
+        if lock and not lock.acquire(timeout=max(0.0, ctx.remaining_s(spec.timeout_s,
+                                                                       timeout_s))):
+            # The bound covers waiting for the resource, not just the call.
+            return self._record_error(ctx, tool, args, "lock_timeout",
+                                      f"timed out waiting for {resource}; the call was not "
+                                      "dispatched", model_turn_id, batch_id, consumes,
+                                      workflow_node, parent)
         try:
             rid = new_id("rcpt")
             receipt = {"receipt_id": rid, "tool": tool, "status": "requested"}
@@ -481,7 +521,9 @@ class Dispatcher:
                 try:
                     ctx.sleep(0.008)
                     result = invoke(spec, ctx.world, args,
-                                    ctx.remaining_s(spec.timeout_s, timeout_s))
+                                    ctx.remaining_s(spec.timeout_s, timeout_s),
+                                    on_late=self._late_recorder(cat, receipt, spec)
+                                    if spec.side_effect else None)
                 except ToolError as e:
                     if e.category == "timeout" and spec.side_effect:
                         e = ToolError(f"{e}; a timed-out write may have taken effect",
@@ -526,6 +568,32 @@ class Dispatcher:
         finally:
             if lock:
                 lock.release()
+
+    @staticmethod
+    def _late_recorder(cat, receipt, spec):
+        """Record a timed-out write's eventual outcome on its `uncertain` receipt.
+
+        A late success is a committed effect: the receipt says so, but it is
+        published revoked (`late: …`) so it never authorises anything and the
+        timed-out workflow stays timed out. Nothing is retried."""
+        def record(fut):
+            err = fut.exception()
+            with cat.tx() as c:
+                if err is None:
+                    c.execute("UPDATE receipts SET status='succeeded', business_outcome='ok', "
+                              "reconciled='late: committed after the timeout', "
+                              "revoked_ns=?, revoked_reason='late: completed after timeout', "
+                              "result_hash=?, updated_ns=? WHERE receipt_id=? AND "
+                              "status='uncertain'",
+                              (now_ns(), arg_hash(fut.result()), now_ns(),
+                               receipt["receipt_id"]))
+                else:
+                    c.execute("UPDATE receipts SET status='failed', business_outcome=?, "
+                              "reconciled='late: failed after the timeout', updated_ns=? "
+                              "WHERE receipt_id=? AND status='uncertain'",
+                              (getattr(err, "category", type(err).__name__), now_ns(),
+                               receipt["receipt_id"]))
+        return record
 
     @staticmethod
     def _set(cat, receipt, status, predicate=None, transport=None, business=None,

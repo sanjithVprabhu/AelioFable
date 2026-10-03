@@ -9,6 +9,7 @@ and partial jobs can never qualify an activation.
 from __future__ import annotations
 
 import threading
+import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 
@@ -126,11 +127,15 @@ class JobManager:
 
     def _finish(self, jid, status, result, error, spent=None, tb=None) -> None:
         with self.catalog.tx() as c:
-            c.execute("UPDATE jobs SET status=?, result=?, error=?, finished_ns=?, "
-                      "spent=COALESCE(?, spent) WHERE job_id=?",
-                      (status, None if result is None else dumps(result), error, now_ns(),
-                       None if spent is None else dumps(spent), jid))
-        self.notify({"type": "job.status", "job_id": jid, "status": status})
+            # Fenced: a worker that outlived a bounded shutdown (its job already
+            # recorded `interrupted`) cannot overwrite that terminal state.
+            cur = c.execute("UPDATE jobs SET status=?, result=?, error=?, finished_ns=?, "
+                            "spent=COALESCE(?, spent) WHERE job_id=? AND status IN "
+                            "('pending','running','cancelling')",
+                            (status, None if result is None else dumps(result), error,
+                             now_ns(), None if spent is None else dumps(spent), jid))
+        if cur.rowcount:
+            self.notify({"type": "job.status", "job_id": jid, "status": status})
 
     def cancel(self, jid: str) -> dict:
         with self.catalog.tx() as c:
@@ -170,17 +175,28 @@ class JobManager:
             out.append(r["job_id"])
         return out
 
-    def shutdown(self, wait: bool = True) -> None:
+    def shutdown(self, wait: bool = True, timeout_s: float = 10.0) -> dict:
+        """Cancel queued jobs and wait at most `timeout_s` for running ones.
+
+        Jobs still running at the bound are recorded `interrupted`; their
+        workers cannot later overwrite that (see `_finish`)."""
         self._accepting = False
         for r in self.catalog.q("SELECT job_id FROM jobs WHERE status IN ('pending','running')"):
             with self.catalog.tx() as c:
                 c.execute("UPDATE jobs SET status='cancelling' WHERE job_id=?", (r["job_id"],))
-        self.pool.shutdown(wait=wait, cancel_futures=True)
+        self.pool.shutdown(wait=False, cancel_futures=True)
+        deadline = time.monotonic() + (timeout_s if wait else 0.0)
+        alive = []
+        for t in list(getattr(self.pool, "_threads", ())):
+            t.join(max(0.0, deadline - time.monotonic()))
+            if t.is_alive():
+                alive.append(t.name)
         for r in self.catalog.q("SELECT job_id FROM jobs WHERE status IN "
                                 "('pending','running','cancelling')"):
             with self.catalog.tx() as c:
                 c.execute("UPDATE jobs SET status='interrupted', finished_ns=?, error=? "
                           "WHERE job_id=?", (now_ns(), "server shut down", r["job_id"]))
+        return {"workers_still_running": alive}
 
 
 def job_dict(r) -> dict:

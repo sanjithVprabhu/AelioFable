@@ -6,6 +6,8 @@ uncertain execution. A side-effecting tool must declare idempotency support
 """
 from __future__ import annotations
 
+import threading
+import time
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -20,6 +22,36 @@ class ToolError(Exception):
         self.category = category
         self.transient = transient
         self.business = business
+
+
+# -- cooperative deadlines (IV02) ------------------------------------------------
+#
+# A `cooperative` tool runs in the caller and is handed the attempt's absolute
+# deadline through this thread-local. It must call `check_deadline()` before its
+# effect and bound its own waits with `remaining_s()`; a deadline reached before
+# the effect means the effect never happened (category `deadline`, not
+# `uncertain`). Once the effect has committed, success is the truth.
+
+_DEADLINE = threading.local()
+
+
+def set_deadline(deadline_monotonic: float | None) -> None:
+    _DEADLINE.at = deadline_monotonic
+
+
+def remaining_s() -> float | None:
+    at = getattr(_DEADLINE, "at", None)
+    return None if at is None else max(0.0, at - time.monotonic())
+
+
+def check_deadline(before: str = "the effect") -> None:
+    rem = remaining_s()
+    if rem is not None and rem <= 0:
+        raise ToolError(f"deadline reached before {before}; nothing was executed",
+                        category="deadline")
+
+
+ISOLATIONS = ("thread", "process", "cooperative", "inline")
 
 
 class SchemaError(ValueError):
@@ -77,9 +109,16 @@ class ToolSpec:
     description: str = ""
     #: status lookup for an uncertain write: fn(world, args) -> result | None (not applied)
     reconcile: Callable | None = None
-    #: how a timeout is enforced: "thread" (bounded worker, abandoned on timeout, not
-    #: killed), "process" (killable worker; pure read tools only, fn(None, args)),
-    #: "inline" (local fixture writes stay in the caller; no hard stop)
+    #: how a timeout is enforced:
+    #:   "thread"      bounded worker; on timeout the wait stops and the call is
+    #:                 abandoned (not killed). A write that times out is `uncertain`
+    #:                 and its late outcome is recorded, never retried.
+    #:   "process"     killable worker; pure read tools only, fn(None, args).
+    #:   "cooperative" runs in the caller with the attempt deadline published via
+    #:                 `check_deadline()`/`remaining_s()`; the tool must check it
+    #:                 before its effect and bound its own waits (local
+    #:                 transactional writes such as the fixture refund).
+    #:   "inline"      runs in the caller with no bound; read-only tools only.
     isolation: str = "thread"
 
     def resource(self, args: dict) -> str | None:
@@ -96,7 +135,9 @@ class ToolSpec:
                 "predicates": sorted(self.predicates), "reads": list(self.reads),
                 "writes": list(self.writes), "schema_version": self.schema_version,
                 "reconcilable": self.reconcile is not None, "isolation": self.isolation,
-                "hard_timeout": self.isolation == "process"}
+                "hard_timeout": self.isolation == "process",
+                "bounded_wait": self.isolation in ("thread", "process", "cooperative"),
+                "deadline_checked_before_effect": self.isolation == "cooperative"}
 
 
 class Registry:
@@ -105,10 +146,15 @@ class Registry:
         self._tools: dict[str, ToolSpec] = {}
 
     def add(self, spec: ToolSpec) -> None:
-        if spec.side_effect and spec.isolation == "thread":
-            spec.isolation = "inline"
-        if spec.isolation not in ("thread", "process", "inline"):
-            raise ValueError(f"{spec.name}: isolation must be thread, process or inline")
+        # No silent change of isolation (IV02): a limit the adapter cannot honour
+        # is rejected here, before anything runs.
+        if spec.isolation not in ISOLATIONS:
+            raise ValueError(f"{spec.name}: isolation must be one of {', '.join(ISOLATIONS)}")
+        if spec.side_effect and spec.isolation == "inline":
+            raise ValueError(f"{spec.name}: a side-effecting tool cannot run inline, where its "
+                             "timeout is not enforced. Use isolation='cooperative' (the tool "
+                             "calls tools.check_deadline() before its effect) or 'thread' "
+                             "(bounded wait; a timeout leaves the write uncertain)")
         if spec.isolation == "process":
             import pickle
             if spec.side_effect:

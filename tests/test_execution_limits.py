@@ -102,8 +102,14 @@ def test_registry_rejects_unsupported_hard_cancellation():
         r.add(ToolSpec("wr", hang, {}, {}, side_effect=True, isolation="process"))
     with pytest.raises(ValueError):
         r.add(ToolSpec("zero", quick, {}, {}, timeout_s=0))
+    # IV02: a write is no longer silently moved inline, where its timeout was
+    # ignored. The default stays a bounded thread; an explicit inline write is
+    # rejected before anything runs.
     r.add(ToolSpec("w2", quick, {}, {}, side_effect=True))
-    assert r.get("w2").isolation == "inline" and not r.get("w2").public()["hard_timeout"]
+    pub = r.get("w2").public()
+    assert r.get("w2").isolation == "thread" and pub["bounded_wait"] and not pub["hard_timeout"]
+    with pytest.raises(ValueError, match="cannot run inline"):
+        r.add(ToolSpec("w3", quick, {}, {}, side_effect=True, isolation="inline"))
 
 
 def test_explicit_zero_retry_means_one_attempt(svc):
@@ -333,3 +339,170 @@ def test_validator_rejects_refs_not_available_on_every_path(svc):
     w2 = wfmod.template()
     w2["nodes"]["catalog"]["timeout_ms"] = 10**9
     assert not wfmod.validate(w2, svc.registry)["valid"]
+
+
+# -- IV02: write timeouts are enforced honestly, waits and shutdown are bounded ---
+
+def _wait_for(pred, timeout=5.0):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if pred():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def test_side_effect_timeout_is_not_silently_ignored(svc):
+    """The independent review's probe: a 20 ms write that takes 150 ms."""
+    effects = []
+
+    def slow_write(world, args):
+        time.sleep(0.15)
+        effects.append("committed")
+        return {"ok": True}
+    svc.registry.add(ToolSpec("review_write", slow_write, {"type": "object"},
+                              {"type": "object"}, side_effect=True, timeout_s=0.02,
+                              max_retries=0))
+    t0 = time.monotonic()
+    out = svc.dispatcher.dispatch(_ctx(svc, "write"), "review_write", {})
+    elapsed = time.monotonic() - t0
+    assert not out.ok and out.uncertain and out.category == "uncertain", out
+    assert elapsed < 0.12, elapsed
+    assert out.attempts == 1, "a timed-out write is never retried"
+    rid = out.receipt_id
+    assert svc.catalog.q1("SELECT status FROM receipts WHERE receipt_id=?",
+                          (rid,))["status"] == "uncertain"
+    # The abandoned call commits later: recorded, never authorising, not undone.
+    assert _wait_for(lambda: svc.catalog.q1("SELECT status FROM receipts WHERE receipt_id=?",
+                                            (rid,))["status"] == "succeeded")
+    r = svc.catalog.q1("SELECT reconciled, revoked_reason FROM receipts WHERE receipt_id=?",
+                       (rid,))
+    assert r["reconciled"].startswith("late:") and r["revoked_reason"].startswith("late:")
+    assert effects == ["committed"]
+
+
+def test_late_failure_of_a_timed_out_write_is_recorded(svc):
+    def slow_fail(world, args):
+        time.sleep(0.1)
+        raise RuntimeError("downstream rejected")
+    svc.registry.add(ToolSpec("late_fail", slow_fail, {"type": "object"},
+                              {"type": "object"}, side_effect=True, timeout_s=0.02,
+                              max_retries=0))
+    out = svc.dispatcher.dispatch(_ctx(svc, "late-fail"), "late_fail", {})
+    assert out.uncertain
+    assert _wait_for(lambda: svc.catalog.q1("SELECT status FROM receipts WHERE receipt_id=?",
+                                            (out.receipt_id,))["status"] == "failed")
+
+
+def test_demo_refund_honours_a_deadline_shorter_than_its_tool_timeout(svc):
+    """The shipped cooperative write: a held store lock is waited on only until the
+    attempt's deadline, and the refund provably did not happen."""
+    import sqlite3
+    holder = sqlite3.connect(svc.world.path, isolation_level=None, timeout=1)
+    holder.execute("BEGIN IMMEDIATE")
+    try:
+        before = svc.world.conn().execute("SELECT COUNT(*) FROM refunds").fetchone()[0]
+        t0 = time.monotonic()
+        out = svc.dispatcher.dispatch(_ctx(svc, "refund-locked"), "issue_refund",
+                                      {"order_id": "ord_1002", "idempotency_key": "k-locked"},
+                                      timeout_s=0.3)
+        elapsed = time.monotonic() - t0
+    finally:
+        holder.execute("ROLLBACK")
+        holder.close()
+    assert svc.registry.get("issue_refund").timeout_s > 0.3
+    assert not out.ok and not out.uncertain and out.category == "deadline", out
+    assert elapsed < 1.5, elapsed
+    after = svc.world.conn().execute("SELECT COUNT(*) FROM refunds").fetchone()[0]
+    assert after == before, "nothing was written"
+    ok = svc.dispatcher.dispatch(_ctx(svc, "refund-free", task="limits-task-2"),
+                                 "issue_refund",
+                                 {"order_id": "ord_1002", "idempotency_key": "k-free"})
+    assert ok.ok, "the supported demo write still works"
+
+
+def test_cooperative_check_happens_before_the_effect():
+    from aelio.tools import ToolError, check_deadline, set_deadline
+    set_deadline(time.monotonic() - 1)
+    try:
+        with pytest.raises(ToolError) as e:
+            check_deadline("the write")
+        assert e.value.category == "deadline" and "nothing was executed" in str(e.value)
+    finally:
+        set_deadline(None)
+    check_deadline()            # no deadline published: no-op
+
+
+def test_queued_work_past_its_deadline_never_starts(svc):
+    from aelio.control import _pool
+    release = threading.Event()
+    blockers = [_pool().submit(release.wait, 10) for _ in range(32)]
+    calls = []
+    svc.registry.add(ToolSpec("queued_read", lambda w, a: calls.append(1) or {},
+                              {"type": "object"}, {"type": "object"}, timeout_s=0.1,
+                              max_retries=0))
+    try:
+        out = svc.dispatcher.dispatch(_ctx(svc, "queued"), "queued_read", {})
+    finally:
+        release.set()
+        for b in blockers:
+            b.result(timeout=5)
+    assert not out.ok and out.category == "not_started", out
+    time.sleep(0.1)
+    assert calls == [], "a cancelled queued call never runs"
+
+
+def test_resource_lock_wait_is_bounded(svc):
+    calls = []
+    svc.registry.add(ToolSpec("locked_read", lambda w, a: calls.append(1) or {},
+                              {"type": "object", "properties": {"order_id": {"type": "string"}}},
+                              {"type": "object"}, resource_arg="order_id", timeout_s=0.2,
+                              max_retries=0))
+    lock = svc.gate.lock_for("limits-task|order_id:o9")
+    lock.acquire()
+    try:
+        t0 = time.monotonic()
+        out = svc.dispatcher.dispatch(_ctx(svc, "lockwait"), "locked_read", {"order_id": "o9"})
+        elapsed = time.monotonic() - t0
+    finally:
+        lock.release()
+    assert not out.ok and out.category == "lock_timeout" and calls == []
+    assert elapsed < 1.0
+
+
+def test_no_dispatch_after_cancellation(svc):
+    from aelio.control import Cancelled
+    calls = []
+    svc.registry.add(ToolSpec("after_cancel", lambda w, a: calls.append(1) or {},
+                              {"type": "object"}, {"type": "object"}, max_retries=0))
+    ctx = _ctx(svc, "cancelled")
+    ctx.cancel.set()
+    with pytest.raises(Cancelled):
+        svc.dispatcher.dispatch(ctx, "after_cancel", {})
+    assert calls == []
+
+
+def test_shutdown_is_bounded_and_fences_a_hung_job(tmp_path):
+    ws = str(tmp_path / "ws")
+    s = Services(ws, demo=True, latency_scale=0, job_workers=1)
+    release = threading.Event()
+    started = threading.Event()
+
+    def hung(ctx):
+        started.set()
+        release.wait(30)
+        return {"late": True}
+    s.jobs.register("hung", hung)
+    job, _ = s.jobs.create("hung", {})
+    assert started.wait(5)
+    t0 = time.monotonic()
+    report = s.shutdown(timeout_s=0.5)
+    assert time.monotonic() - t0 < 3.0
+    assert report["jobs"]["workers_still_running"], report
+    release.set()
+    time.sleep(0.2)
+    s = Services(ws, demo=True, latency_scale=0, job_workers=1)
+    try:
+        assert s.jobs.get(job["job_id"])["status"] == "interrupted"
+    finally:
+        s.shutdown()
