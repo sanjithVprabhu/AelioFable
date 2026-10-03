@@ -1,0 +1,10 @@
+version: 1
+constraints:
+  - id: refund-requires-eligibility
+    type: precedence
+    require: verify_eligibility
+    before: issue_refund
+  - id: no-escalation-after-close
+    type: prohibition
+    never: escalate_to_human
+    after: close_ticket

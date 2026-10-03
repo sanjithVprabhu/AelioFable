@@ -7,6 +7,19 @@ license = { text = "Apache-2.0" }
 dependencies = ["pyyaml>=6"]
 
 [project.optional-dependencies]
+# The console, API and OTLP intake (`aelio serve`, `aelio verify`). No provider SDK:
+# the default mode is a deterministic fixture model and needs no API key.
+web = [
+  "fastapi>=0.115,<1",
+  "starlette>=0.40,<0.48",
+  "uvicorn>=0.30",
+  "pydantic>=2.7,<3",
+  "pyarrow>=17",
+  "python-multipart>=0.0.9",
+  "httpx>=0.27",
+  "opentelemetry-proto>=1.28",
+]
+test = ["pytest>=8", "playwright>=1.45"]
 full = ["duckdb", "pm4py", "pyarrow"]
 shop-demo = [
   "duckdb>=1.0",
@@ -22,7 +35,15 @@ shop-demo = [
 ]
 # The shop demo drives a real pydantic-ai agent (on a deterministic
 # FunctionModel, so it needs no API key). The library itself never imports it.
-demo = ["pydantic-ai>=1"]
+demo = ["pydantic-ai-slim>=1"]
+# Everything the full test suite, lint and wheel build need, so a clean
+# environment cannot skip mandatory tests for a missing import. Pin with
+# constraints-acceptance.txt (see docs/operations.md, "Release acceptance").
+accept = [
+  "aelio[web,test,full,shop-demo,demo]",
+  "ruff>=0.15",
+  "build>=1.2",
+]
 
 [project.scripts]
 aelio = "aelio.cli:main"
@@ -32,8 +53,19 @@ aelio-gate = "aelio_gate.server:main"
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools]
-packages = ["aelio", "aelio_gate"]
+[tool.setuptools.packages.find]
+include = ["aelio", "aelio.*", "aelio_gate", "aelio_gate.*"]
+
+[tool.setuptools.package-data]
+aelio = ["web/*.html", "web/*.js", "web/*.css", "web/screens/*.js",
+         "demo/fixtures/*.json", "demo/fixtures/scenarios/*.json"]
+
+# The integration examples install to <prefix>/share/aelio/examples.
+[tool.setuptools.data-files]
+"share/aelio/examples" = ["examples/mcp_gate_demo.py", "examples/fake_mcp_server.py",
+                          "examples/mcp_refund_rules.yaml", "examples/otlp_external_agent.py",
+                          "examples/runtime_integration.py"]
+"share/aelio/examples/fixtures" = ["examples/fixtures/external_agent_trace.json"]
 
 # CI installed ruff unpinned, so a release that widened the default rule set
 # failed a build nobody had touched. The rules are stated here instead: this

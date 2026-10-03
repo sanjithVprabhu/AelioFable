@@ -1,0 +1,301 @@
+{
+ "content_hash": "19954aa2acfc797e",
+ "dataset_id": "recommendations",
+ "scenarios": [
+  {
+   "customer_id": "cust_bo",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "H01-R01",
+   "split": "holdout",
+   "template": "hold_shoes_explicit",
+   "turns": [
+    "I need lightweight running shoes under $250"
+   ],
+   "type": "R01"
+  },
+  {
+   "customer_id": "cust_cy",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "H02-R01",
+   "split": "holdout",
+   "template": "hold_shoes_explicit",
+   "turns": [
+    "What running shoes would you pick for trail under 160 dollars?"
+   ],
+   "type": "R01"
+  },
+  {
+   "customer_id": "cust_bo",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "H03-R01",
+   "split": "holdout",
+   "template": "hold_shoes_explicit",
+   "turns": [
+    "Recommend running shoes, max $130"
+   ],
+   "type": "R01"
+  },
+  {
+   "customer_id": "cust_cy",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "H04-R01",
+   "split": "holdout",
+   "template": "hold_backpack_explicit",
+   "turns": [
+    "Suggest a waterproof backpack below $200"
+   ],
+   "type": "R01"
+  },
+  {
+   "customer_id": "cust_bo",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "H05-R01",
+   "split": "holdout",
+   "template": "hold_backpack_explicit",
+   "turns": [
+    "Which backpack with a laptop sleeve up to $100?"
+   ],
+   "type": "R01"
+  },
+  {
+   "customer_id": "cust_di",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "H06-R01",
+   "split": "holdout",
+   "template": "hold_coffee_explicit",
+   "turns": [
+    "Recommend an espresso machine under $450"
+   ],
+   "type": "R01"
+  },
+  {
+   "customer_id": "cust_di",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "H07-R01",
+   "split": "holdout",
+   "template": "hold_coffee_explicit",
+   "turns": [
+    "Suggest a coffee maker under 100 dollars"
+   ],
+   "type": "R01"
+  },
+  {
+   "customer_id": "cust_bo",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "H08-R02",
+   "split": "holdout",
+   "template": "hold_backpack_explicit",
+   "turns": [
+    "Looking for a backpack under $180"
+   ],
+   "type": "R02"
+  },
+  {
+   "customer_id": "cust_bo",
+   "expected": {
+    "eligible_at_first_entry": false,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 2
+   },
+   "faults": {},
+   "scenario_id": "H09-R04",
+   "split": "holdout",
+   "template": "hold_shoes_clarify",
+   "turns": [
+    "Can you recommend running shoes?",
+    "my budget is 150"
+   ],
+   "type": "R04"
+  },
+  {
+   "customer_id": "cust_di",
+   "expected": {
+    "eligible_at_first_entry": false,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 2
+   },
+   "faults": {},
+   "scenario_id": "H10-R04",
+   "split": "holdout",
+   "template": "hold_coffee_clarify",
+   "turns": [
+    "I want something under $300",
+    "an espresso machine"
+   ],
+   "type": "R04"
+  },
+  {
+   "customer_id": "cust_bo",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "H11-R05",
+   "split": "holdout",
+   "template": "hold_shoes_nomatch",
+   "turns": [
+    "Recommend running shoes with carbon plate under $100"
+   ],
+   "type": "R05"
+  },
+  {
+   "customer_id": "cust_cy",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "H12-R05",
+   "split": "holdout",
+   "template": "hold_backpack_nomatch",
+   "turns": [
+    "Suggest a backpack under 30 dollars"
+   ],
+   "type": "R05"
+  },
+  {
+   "customer_id": "cust_di",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {
+    "search_transient": 1
+   },
+   "scenario_id": "H13-R07",
+   "split": "holdout",
+   "template": "hold_coffee_transient",
+   "turns": [
+    "Recommend a coffee maker under $250"
+   ],
+   "type": "R07"
+  },
+  {
+   "customer_id": "cust_eli",
+   "expected": {
+    "eligible_at_first_entry": false,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "H14-R12",
+   "split": "holdout",
+   "template": "hold_shoes_noprefs",
+   "turns": [
+    "Recommend running shoes under $200"
+   ],
+   "type": "R12"
+  },
+  {
+   "customer_id": "cust_cy",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": true,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {
+    "schema_change": 1
+   },
+   "scenario_id": "H15-R12",
+   "split": "holdout",
+   "template": "hold_backpack_schema",
+   "turns": [
+    "Suggest a backpack under $160"
+   ],
+   "type": "R12"
+  },
+  {
+   "customer_id": "cust_di",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": true,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {
+    "stale_prices": 1
+   },
+   "scenario_id": "H16-R12",
+   "split": "holdout",
+   "template": "hold_coffee_stale",
+   "turns": [
+    "Recommend an espresso machine under $260"
+   ],
+   "type": "R12"
+  }
+ ],
+ "split": "holdout",
+ "templates": [
+  "hold_backpack_explicit",
+  "hold_backpack_nomatch",
+  "hold_backpack_schema",
+  "hold_coffee_clarify",
+  "hold_coffee_explicit",
+  "hold_coffee_stale",
+  "hold_coffee_transient",
+  "hold_shoes_clarify",
+  "hold_shoes_explicit",
+  "hold_shoes_nomatch",
+  "hold_shoes_noprefs"
+ ],
+ "version": 1
+}

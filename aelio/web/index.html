@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aelio</title>
+<script src="/static/theme.js"></script>
+<link rel="stylesheet" href="/static/styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111'/%3E%3Cpath d='M9 23 16 8l7 15M11.5 18h9' stroke='%23F4F2EF' stroke-width='2.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+  <nav class="rail" id="rail" aria-label="Primary">
+    <a class="brand" href="/app/overview" data-link>
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect width="32" height="32" rx="7" class="mark-bg"/><path d="M9 23 16 8l7 15M11.5 18h9" class="mark-fg" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="brand-name">Aelio</span>
+    </a>
+    <ul class="nav">
+      <li><a href="/app/overview" data-link data-nav="overview"><span class="ico" aria-hidden="true">◎</span><span class="lbl">Overview</span></a></li>
+      <li><a href="/app/families" data-link data-nav="families"><span class="ico" aria-hidden="true">◇</span><span class="lbl">Families</span></a></li>
+      <li><a href="/app/runs" data-link data-nav="runs"><span class="ico" aria-hidden="true">≡</span><span class="lbl">Runs</span></a></li>
+      <li><a href="/app/experiments" data-link data-nav="experiments"><span class="ico" aria-hidden="true">⚗</span><span class="lbl">Experiments</span></a></li>
+      <li><a href="/app/workflows" data-link data-nav="workflows"><span class="ico" aria-hidden="true">⇢</span><span class="lbl">Workflows</span></a></li>
+      <li><a href="/app/policies" data-link data-nav="policies"><span class="ico" aria-hidden="true">⛨</span><span class="lbl">Policies</span></a></li>
+      <li><a href="/app/playground" data-link data-nav="playground"><span class="ico" aria-hidden="true">▷</span><span class="lbl">Playground</span></a></li>
+    </ul>
+    <ul class="nav secondary">
+      <li><a href="/app/connections" data-link data-nav="connections"><span class="ico" aria-hidden="true">⌁</span><span class="lbl">Connections</span></a></li>
+      <li><a href="/app/settings" data-link data-nav="settings"><span class="ico" aria-hidden="true">⚙</span><span class="lbl">Settings</span></a></li>
+    </ul>
+  </nav>
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="frame">
+    <header class="topbar">
+      <button class="icon-btn menu" id="menuBtn" aria-label="Open navigation" aria-expanded="false" aria-controls="rail">☰</button>
+      <label class="sr" for="agentSel">Agent</label>
+      <select id="agentSel" class="select compact" title="Agent scope"><option value="">All agents</option></select>
+      <label class="sr" for="rangeSel">Time range</label>
+      <select id="rangeSel" class="select compact" title="Time range">
+        <option value="">All time</option><option value="3600">Last hour</option>
+        <option value="86400">Last 24 hours</option><option value="604800">Last 7 days</option>
+      </select>
+      <span class="grow"></span>
+      <span id="dataBadge" class="badge neutral" title="Data source">Loading…</span>
+      <span id="connStatus" class="conn" role="status" aria-live="polite"><span class="dot"></span><span class="txt">Connecting</span></span>
+      <button class="icon-btn" id="themeBtn" aria-label="Switch colour theme" title="Theme">◐</button>
+    </header>
+    <main id="main" tabindex="-1"></main>
+  </div>
+</div>
+<div id="announcer" class="sr" role="status" aria-live="polite"></div>
+<div id="toasts" class="toasts" aria-live="assertive"></div>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>

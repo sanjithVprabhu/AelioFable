@@ -1,0 +1,350 @@
+{
+ "resourceSpans": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "key": "service.name",
+      "value": {
+       "stringValue": "support-bot"
+      }
+     },
+     {
+      "key": "aelio.agent.id",
+      "value": {
+       "stringValue": "support-bot"
+      }
+     },
+     {
+      "key": "aelio.deployment.id",
+      "value": {
+       "stringValue": "support-bot@2026-10"
+      }
+     }
+    ]
+   },
+   "scopeSpans": [
+    {
+     "scope": {
+      "name": "support-bot"
+     },
+     "spans": [
+      {
+       "traceId": "3379e182c5a561c040d8204e7f18b106",
+       "spanId": "e4b05cba02b854c6",
+       "name": "invoke_agent support-bot",
+       "startTimeUnixNano": "1790861869816502758",
+       "endTimeUnixNano": "1790861870236502758",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "ext-fixture-1"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "ext-fixture-1-task"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ext-fixture-1-session"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "invoke_agent"
+         }
+        },
+        {
+         "key": "gen_ai.agent.name",
+         "value": {
+          "stringValue": "support-bot"
+         }
+        },
+        {
+         "key": "aelio.family",
+         "value": {
+          "stringValue": "order_status"
+         }
+        },
+        {
+         "key": "aelio.objective",
+         "value": {
+          "stringValue": "answer an order question"
+         }
+        },
+        {
+         "key": "aelio.run.status",
+         "value": {
+          "stringValue": "completed"
+         }
+        },
+        {
+         "key": "aelio.run.completion_reason",
+         "value": {
+          "stringValue": "final_answer"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "3379e182c5a561c040d8204e7f18b106",
+       "spanId": "a6a4e929b5c24862",
+       "name": "chat gpt-4o-mini",
+       "startTimeUnixNano": "1790861869821502758",
+       "endTimeUnixNano": "1790861869936502758",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "ext-fixture-1"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "ext-fixture-1-task"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ext-fixture-1-session"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "gpt-4o-mini"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "412"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "38"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "turn-1"
+         }
+        }
+       ],
+       "parentSpanId": "e4b05cba02b854c6"
+      },
+      {
+       "traceId": "3379e182c5a561c040d8204e7f18b106",
+       "spanId": "a7b8b3f15f319cb9",
+       "name": "execute_tool lookup_order",
+       "startTimeUnixNano": "1790861869941502758",
+       "endTimeUnixNano": "1790861870026502758",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "ext-fixture-1"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "ext-fixture-1-task"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ext-fixture-1-session"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "lookup_order"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "op-lookup"
+         }
+        },
+        {
+         "key": "aelio.model_turn_id",
+         "value": {
+          "stringValue": "turn-1"
+         }
+        },
+        {
+         "key": "aelio.tool_batch_id",
+         "value": {
+          "stringValue": "turn-1"
+         }
+        },
+        {
+         "key": "aelio.consumes",
+         "value": {
+          "stringValue": "[\"turn-1\"]"
+         }
+        }
+       ],
+       "parentSpanId": "e4b05cba02b854c6"
+      },
+      {
+       "traceId": "3379e182c5a561c040d8204e7f18b106",
+       "spanId": "34c882f24ab06c55",
+       "name": "execute_tool get_shipping",
+       "startTimeUnixNano": "1790861869942502758",
+       "endTimeUnixNano": "1790861870076502758",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "ext-fixture-1"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "ext-fixture-1-task"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ext-fixture-1-session"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "get_shipping"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "op-ship"
+         }
+        },
+        {
+         "key": "aelio.model_turn_id",
+         "value": {
+          "stringValue": "turn-1"
+         }
+        },
+        {
+         "key": "aelio.tool_batch_id",
+         "value": {
+          "stringValue": "turn-1"
+         }
+        },
+        {
+         "key": "aelio.consumes",
+         "value": {
+          "stringValue": "[\"turn-1\"]"
+         }
+        }
+       ],
+       "parentSpanId": "e4b05cba02b854c6"
+      },
+      {
+       "traceId": "3379e182c5a561c040d8204e7f18b106",
+       "spanId": "f4f9821c828f1ba4",
+       "name": "chat gpt-4o-mini",
+       "startTimeUnixNano": "1790861870081502758",
+       "endTimeUnixNano": "1790861870231502758",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "ext-fixture-1"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "ext-fixture-1-task"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ext-fixture-1-session"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "gpt-4o-mini"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "655"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "71"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "turn-2"
+         }
+        },
+        {
+         "key": "aelio.consumes",
+         "value": {
+          "stringValue": "[\"op-lookup\", \"op-ship\"]"
+         }
+        }
+       ],
+       "parentSpanId": "e4b05cba02b854c6"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

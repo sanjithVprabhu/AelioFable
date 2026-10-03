@@ -1,0 +1,729 @@
+{
+ "resourceSpans": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "key": "service.name",
+      "value": {
+       "stringValue": "repair-fixtures"
+      }
+     }
+    ]
+   },
+   "scopeSpans": [
+    {
+     "spans": [
+      {
+       "traceId": "000000000000000000000000000fe003",
+       "spanId": "0000000fe0030000",
+       "name": "invoke_agent repair-fixture",
+       "startTimeUnixNano": "1790000000000000000",
+       "endTimeUnixNano": "1790000000100000000",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "task-repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ses-repair-connected-dag"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "invoke_agent"
+         }
+        },
+        {
+         "key": "aelio.family",
+         "value": {
+          "stringValue": "repair_fixtures"
+         }
+        },
+        {
+         "key": "aelio.run.status",
+         "value": {
+          "stringValue": "completed"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "000000000000000000000000000fe003",
+       "spanId": "0000000fe0030001",
+       "parentSpanId": "0000000fe0030000",
+       "name": "chat fixture-model",
+       "startTimeUnixNano": "1790000000001000000",
+       "endTimeUnixNano": "1790000000002000000",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "task-repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ses-repair-connected-dag"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "fixture-model"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "100"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "10"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "m1"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "000000000000000000000000000fe003",
+       "spanId": "0000000fe0030002",
+       "parentSpanId": "0000000fe0030000",
+       "name": "execute_tool fetch_source",
+       "startTimeUnixNano": "1790000000003000000",
+       "endTimeUnixNano": "1790000000008000000",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "task-repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ses-repair-connected-dag"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "fetch_source"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "repair-connected-dag-s0"
+         }
+        },
+        {
+         "key": "aelio.model_turn_id",
+         "value": {
+          "stringValue": "m1"
+         }
+        },
+        {
+         "key": "aelio.tool_batch_id",
+         "value": {
+          "stringValue": "m1"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "000000000000000000000000000fe003",
+       "spanId": "0000000fe0030003",
+       "parentSpanId": "0000000fe0030000",
+       "name": "execute_tool fetch_source",
+       "startTimeUnixNano": "1790000000003000000",
+       "endTimeUnixNano": "1790000000008000000",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "task-repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ses-repair-connected-dag"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "fetch_source"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "repair-connected-dag-s1"
+         }
+        },
+        {
+         "key": "aelio.model_turn_id",
+         "value": {
+          "stringValue": "m1"
+         }
+        },
+        {
+         "key": "aelio.tool_batch_id",
+         "value": {
+          "stringValue": "m1"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "000000000000000000000000000fe003",
+       "spanId": "0000000fe0030004",
+       "parentSpanId": "0000000fe0030000",
+       "name": "execute_tool fetch_source",
+       "startTimeUnixNano": "1790000000003000000",
+       "endTimeUnixNano": "1790000000008000000",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "task-repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ses-repair-connected-dag"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "fetch_source"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "repair-connected-dag-s2"
+         }
+        },
+        {
+         "key": "aelio.model_turn_id",
+         "value": {
+          "stringValue": "m1"
+         }
+        },
+        {
+         "key": "aelio.tool_batch_id",
+         "value": {
+          "stringValue": "m1"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "000000000000000000000000000fe003",
+       "spanId": "0000000fe0030005",
+       "parentSpanId": "0000000fe0030000",
+       "name": "execute_tool fetch_source",
+       "startTimeUnixNano": "1790000000003000000",
+       "endTimeUnixNano": "1790000000008000000",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "task-repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ses-repair-connected-dag"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "fetch_source"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "repair-connected-dag-s3"
+         }
+        },
+        {
+         "key": "aelio.model_turn_id",
+         "value": {
+          "stringValue": "m1"
+         }
+        },
+        {
+         "key": "aelio.tool_batch_id",
+         "value": {
+          "stringValue": "m1"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "000000000000000000000000000fe003",
+       "spanId": "0000000fe0030006",
+       "parentSpanId": "0000000fe0030000",
+       "name": "chat fixture-model",
+       "startTimeUnixNano": "1790000000010000000",
+       "endTimeUnixNano": "1790000000011000000",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "task-repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ses-repair-connected-dag"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "fixture-model"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "100"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "10"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "m2"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "000000000000000000000000000fe003",
+       "spanId": "0000000fe0030007",
+       "parentSpanId": "0000000fe0030000",
+       "name": "execute_tool merge_target",
+       "startTimeUnixNano": "1790000000012000000",
+       "endTimeUnixNano": "1790000000018000000",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "task-repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ses-repair-connected-dag"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "merge_target"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "repair-connected-dag-t0"
+         }
+        },
+        {
+         "key": "aelio.model_turn_id",
+         "value": {
+          "stringValue": "m2"
+         }
+        },
+        {
+         "key": "aelio.tool_batch_id",
+         "value": {
+          "stringValue": "m2"
+         }
+        },
+        {
+         "key": "aelio.consumes",
+         "value": {
+          "stringValue": "[\"repair-connected-dag-s0\", \"repair-connected-dag-s3\"]"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "000000000000000000000000000fe003",
+       "spanId": "0000000fe0030008",
+       "parentSpanId": "0000000fe0030000",
+       "name": "execute_tool merge_target",
+       "startTimeUnixNano": "1790000000012000000",
+       "endTimeUnixNano": "1790000000018000000",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "task-repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ses-repair-connected-dag"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "merge_target"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "repair-connected-dag-t1"
+         }
+        },
+        {
+         "key": "aelio.model_turn_id",
+         "value": {
+          "stringValue": "m2"
+         }
+        },
+        {
+         "key": "aelio.tool_batch_id",
+         "value": {
+          "stringValue": "m2"
+         }
+        },
+        {
+         "key": "aelio.consumes",
+         "value": {
+          "stringValue": "[\"repair-connected-dag-s0\", \"repair-connected-dag-s1\"]"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "000000000000000000000000000fe003",
+       "spanId": "0000000fe0030009",
+       "parentSpanId": "0000000fe0030000",
+       "name": "execute_tool merge_target",
+       "startTimeUnixNano": "1790000000012000000",
+       "endTimeUnixNano": "1790000000018000000",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "task-repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ses-repair-connected-dag"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "merge_target"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "repair-connected-dag-t2"
+         }
+        },
+        {
+         "key": "aelio.model_turn_id",
+         "value": {
+          "stringValue": "m2"
+         }
+        },
+        {
+         "key": "aelio.tool_batch_id",
+         "value": {
+          "stringValue": "m2"
+         }
+        },
+        {
+         "key": "aelio.consumes",
+         "value": {
+          "stringValue": "[\"repair-connected-dag-s1\", \"repair-connected-dag-s2\"]"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "000000000000000000000000000fe003",
+       "spanId": "0000000fe003000a",
+       "parentSpanId": "0000000fe0030000",
+       "name": "execute_tool merge_target",
+       "startTimeUnixNano": "1790000000012000000",
+       "endTimeUnixNano": "1790000000018000000",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "task-repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ses-repair-connected-dag"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "execute_tool"
+         }
+        },
+        {
+         "key": "gen_ai.tool.name",
+         "value": {
+          "stringValue": "merge_target"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "repair-connected-dag-t3"
+         }
+        },
+        {
+         "key": "aelio.model_turn_id",
+         "value": {
+          "stringValue": "m2"
+         }
+        },
+        {
+         "key": "aelio.tool_batch_id",
+         "value": {
+          "stringValue": "m2"
+         }
+        },
+        {
+         "key": "aelio.consumes",
+         "value": {
+          "stringValue": "[\"repair-connected-dag-s2\", \"repair-connected-dag-s3\"]"
+         }
+        }
+       ]
+      },
+      {
+       "traceId": "000000000000000000000000000fe003",
+       "spanId": "0000000fe003000b",
+       "parentSpanId": "0000000fe0030000",
+       "name": "chat fixture-model",
+       "startTimeUnixNano": "1790000000030000000",
+       "endTimeUnixNano": "1790000000031000000",
+       "attributes": [
+        {
+         "key": "aelio.run_id",
+         "value": {
+          "stringValue": "repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.task_id",
+         "value": {
+          "stringValue": "task-repair-connected-dag"
+         }
+        },
+        {
+         "key": "aelio.session_id",
+         "value": {
+          "stringValue": "ses-repair-connected-dag"
+         }
+        },
+        {
+         "key": "gen_ai.operation.name",
+         "value": {
+          "stringValue": "chat"
+         }
+        },
+        {
+         "key": "gen_ai.request.model",
+         "value": {
+          "stringValue": "fixture-model"
+         }
+        },
+        {
+         "key": "gen_ai.usage.input_tokens",
+         "value": {
+          "intValue": "100"
+         }
+        },
+        {
+         "key": "gen_ai.usage.output_tokens",
+         "value": {
+          "intValue": "10"
+         }
+        },
+        {
+         "key": "aelio.operation_id",
+         "value": {
+          "stringValue": "m3"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

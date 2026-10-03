@@ -1,0 +1,66 @@
+{
+  "fixtures": {
+    "serial_ab": {
+      "file": "serial_ab.json",
+      "purpose": "one turn dispatches check_stock then get_reviews serially",
+      "run_id": "otlp:repair-serial-ab",
+      "expected": {
+        "preview_contains": "[check_stock ; get_reviews]",
+        "differs_from": "serial_ba",
+        "same_tool_strategy_as": "serial_ba"
+      }
+    },
+    "serial_ba": {
+      "file": "serial_ba.json",
+      "purpose": "same tools in the reverse serial order",
+      "run_id": "otlp:repair-serial-ba",
+      "expected": {
+        "preview_contains": "[get_reviews ; check_stock]",
+        "differs_from": "serial_ab",
+        "same_tool_strategy_as": "serial_ab"
+      }
+    },
+    "connected_dag": {
+      "file": "connected_dag.json",
+      "purpose": "4 fetch_source -> 4 merge_target, consumes edges form one 8-cycle",
+      "run_id": "otlp:repair-connected-dag",
+      "expected": {
+        "operations": 8,
+        "consumes_edges": 8,
+        "differs_from": "two_components"
+      }
+    },
+    "two_components": {
+      "file": "two_components.json",
+      "purpose": "same labels/degrees, consumes edges form two disjoint K2,2",
+      "run_id": "otlp:repair-two-components",
+      "expected": {
+        "operations": 8,
+        "consumes_edges": 8,
+        "differs_from": "connected_dag"
+      }
+    }
+  },
+  "contracts": {
+    "execution_identity": "execution_variant_v3",
+    "tool_strategy": "tool_strategy_v3"
+  },
+  "generation": "deterministic; python testdata/repairs/generate.py",
+  "maintained_tests": [
+    "tests/test_repair_fixtures.py::test_otlp_repair_fixtures_have_distinct_exact_identity",
+    "tests/test_variant_identity.py::test_serial_order_distinguishes_execution_variant",
+    "tests/test_variant_identity.py::test_repeated_label_collision"
+  ],
+  "inline_fixtures": {
+    "visible_fabrications": "tests/test_visible_answer_evaluation.py",
+    "typed_facts": "tests/test_condition_filters.py",
+    "overlapping_message": "tests/test_atomic_operations.py",
+    "clarify_resume": "tests/test_workflow_resume.py",
+    "budget_and_timeout": "tests/test_execution_limits.py",
+    "mcp_scopes": "tests/test_mcp_policy_integration.py",
+    "frozen_cohort": "tests/test_analytics_snapshots.py",
+    "large_graph": "tests/browser/test_large_graph.py",
+    "legacy_workspace": "scripts/migration_drill.py (copy of a real schema-3 workspace plus labelled legacy rows) and tests/test_migrate.py",
+    "mixed_workflow": "tests/test_execution_limits.py::test_mixed_parallel_branches_execute_and_validate"
+  }
+}

@@ -16,9 +16,11 @@ Dropping this in is one line of MCP config: point the harness at
 from __future__ import annotations
 
 import json
+import secrets
 import subprocess
 import sys
 import threading
+import time
 from typing import IO
 
 from aelio.constraints import Rule
@@ -29,6 +31,19 @@ from .gate import Gate
 #: Where a harness may hand us the id of the conversation a call belongs to.
 #: MCP puts caller-defined data in `params._meta`, and namespaces its keys.
 DEFAULT_META_KEY = "aelio/session"
+#: Optional correlation: the run a call belongs to, and its W3C trace context.
+RUN_META_KEY = "aelio/run"
+#: The task a call belongs to (prerequisite scope); defaults to the conversation.
+TASK_META_KEY = "aelio/task"
+TRACEPARENT_META_KEY = "traceparent"
+
+
+def _trace_id(meta: dict) -> str | None:
+    tp = meta.get(TRACEPARENT_META_KEY) if isinstance(meta, dict) else None
+    parts = str(tp or "").split("-")
+    if len(parts) == 4 and len(parts[1]) == 32:
+        return parts[1].lower()
+    return None
 
 
 def _error_result(mid, payload: dict) -> dict:
@@ -60,8 +75,12 @@ class StdioGateServer:
 
     def __init__(self, gate: Gate, upstream_cmd: list[str], session_id: str = "mcp",
                  log: IO[str] | None = None, meta_key: str = DEFAULT_META_KEY,
-                 require_session: bool = False):
+                 require_session: bool = False, observe: bool = False,
+                 export_url: str | None = None):
         self.gate = gate
+        self.observe = observe
+        self.export_url = export_url
+        self.unscoped: list[dict] = []       # refused calls that carried no conversation id
         self.session_id = session_id
         self.meta_key = meta_key
         self.require_session = require_session
@@ -74,6 +93,8 @@ class StdioGateServer:
         self.proc: subprocess.Popen | None = None
         self.blocked = 0
         self.allowed = 0
+        self.would_withhold: list[dict] = []
+        self.outcomes: list[dict] = []
 
     # --------------------------------------------------------- session scope
 
@@ -122,8 +143,10 @@ class StdioGateServer:
             return None
 
         if method == "tools/list" and msg.get("id") is not None:
+            meta = params.get("_meta") if isinstance(params.get("_meta"), dict) else {}
             with self._lock:
-                self._pending_list[msg["id"]] = self.session_for(params)
+                self._pending_list[msg["id"]] = (self.session_for(params),
+                                                 meta.get(TASK_META_KEY))
             return None
         if method != "tools/call":
             return None
@@ -137,15 +160,33 @@ class StdioGateServer:
             self.blocked += 1
             self._note(f"BLOCK {tool} · no conversation id in params._meta"
                        f"[{self.meta_key!r}] and --require-session is set")
+            self.unscoped.append({"ts": time.time_ns(), "session": "", "tool": tool,
+                                  "verdict": "block", "rule": "AELIO-SESSION",
+                                  "message": "no conversation id supplied",
+                                  "trace_id": _trace_id(params.get("_meta") or {}),
+                                  "run_id": None})
             return _error_result(msg.get("id"), {
                 "error": "constraint_violation", "rule": "AELIO-SESSION",
                 "message": (f"no conversation id supplied; pass one as "
                             f"params._meta[{self.meta_key!r}]"),
                 "recoverable": False, "suggestion": None})
 
-        decision = self.gate.check_call(sid, tool, args)
+        meta = params.get("_meta") if isinstance(params.get("_meta"), dict) else {}
+        run = meta.get(RUN_META_KEY)
+        task = meta.get(TASK_META_KEY)
+        decision = self.gate.check_call(sid, tool, args, trace_id=_trace_id(meta),
+                                        run_id=str(run) if run else None,
+                                        task_id=str(task) if task else None)
         if not decision.blocked:
             return None                       # allowed: forward, record on success
+        if self.observe:
+            # observe mode: the decision is recorded as what enforcement would
+            # have done, and the call goes through unchanged
+            s = self.gate.session(sid)
+            with s.lock:
+                s.decisions[-1]["verdict"] = "would_block"
+            self._note(f"OBSERVE {tool} · would block: {decision.rule_id}")
+            return None
         self.blocked += 1
         self._note(f"BLOCK {tool} · {decision.rule_id}: {decision.message}")
         return _error_result(msg.get("id"), decision.error_payload())
@@ -156,26 +197,37 @@ class StdioGateServer:
         if mid is not None:
             with self._lock:
                 was_list = mid in self._pending_list
-                list_sid = self._pending_list.pop(mid, None)
+                list_sid, list_task = self._pending_list.pop(mid, (None, None))
             if was_list and isinstance(msg.get("result"), dict):
                 tools = msg["result"].get("tools") or []
-                names = [t.get("name", "") for t in tools]
+                names = [t.get("name", "") for t in tools if isinstance(t, dict)]
+                sid = list_sid or self._fallback_session
+                if self.observe:
+                    # observation never edits what the agent is offered: the full
+                    # upstream inventory (order, schemas, metadata, cursor) passes
+                    would = self.gate.would_withhold(sid, names, list_task)
+                    self.would_withhold.append({"session": sid, "tools": would})
+                    if would:
+                        self._note(f"OBSERVE tools/list: would withhold {', '.join(would)}")
+                    return msg
                 # filtered for the conversation that asked, not for the process
-                allowed = set(self.gate.filter_tools(list_sid or self._fallback_session,
-                                                     names))
-                kept = [t for t in tools if t.get("name") in allowed]
+                allowed = set(self.gate.filter_tools(sid, names, list_task))
+                kept = [t for t in tools if isinstance(t, dict) and t.get("name") in allowed]
                 if len(kept) != len(tools):
                     withheld = sorted(set(names) - allowed)
                     self._note(f"tools/list: {len(kept)}/{len(tools)} offered "
                                f"(withheld: {', '.join(withheld)})")
                 msg["result"]["tools"] = kept
             call = inflight.pop(mid, None)
-            if call and "result" in msg:
+            if call:
                 # recorded against the session the call was *checked* against,
                 # so a check and its record can never disagree
-                sid, tool, args = call
-                self.gate.record_tool(sid, tool, args)
-                self.allowed += 1
+                sid, tool, args, task, run, trace = (tuple(call) + (None,) * 6)[:6]
+                outcome = self.gate.record_result(sid, tool, args, msg, task_id=task,
+                                                  run_id=run, trace_id=trace)
+                self.outcomes.append({"tool": tool, "outcome": outcome})
+                if "result" in msg:
+                    self.allowed += 1
         return msg
 
     # ------------------------------------------------------------- the loop
@@ -188,7 +240,11 @@ class StdioGateServer:
             text=True, bufsize=1)
         assert self.proc.stdin and self.proc.stdout
         inflight: dict = {}      # request id -> (session, tool, args) awaiting result
-        self._note(f"proxying {' '.join(self.cmd)} · {len(self.gate.rules)} rules")
+        self._note(f"proxying {' '.join(self.cmd)} · {len(self.gate.rules)} rules · "
+                   f"{'observe' if self.observe else 'enforce'} · facts "
+                   f"{'durable at ' + self.gate.facts.path if self.gate.facts.durable else 'in memory (no restart continuity)'}")
+        for cap in self.gate.capabilities():
+            self._note(f"rule {cap['rule']}: {cap['meaning']}")
         if self.require_session:
             self._note(f"conversation scope: required · "
                        f"params._meta[{self.meta_key!r}]")
@@ -229,8 +285,11 @@ class StdioGateServer:
                 continue
             if msg.get("method") == "tools/call" and msg.get("id") is not None:
                 p = msg.get("params") or {}
+                meta = p.get("_meta") if isinstance(p.get("_meta"), dict) else {}
                 inflight[msg["id"]] = (self.session_for(p) or self._fallback_session,
-                                       p.get("name", ""), p.get("arguments") or {})
+                                       p.get("name", ""), p.get("arguments") or {},
+                                       meta.get(TASK_META_KEY), meta.get(RUN_META_KEY),
+                                       _trace_id(meta))
             self._send(self.proc.stdin, msg)         # type: ignore[arg-type]
 
         try:
@@ -240,7 +299,36 @@ class StdioGateServer:
             self.proc.kill()
         t.join(timeout=2)
         self._note(f"closed · {self.allowed} allowed, {self.blocked} blocked")
+        if self.export_url:
+            self.export()
         return 0
+
+    def decisions_document(self) -> dict:
+        """Every decision (including refused unscoped calls) as one OTLP document."""
+        doc = self.gate.decisions_otlp()
+        spans = doc["resourceSpans"][0]["scopeSpans"][0]["spans"]
+        spans += [self.gate._span(rec) for rec in self.unscoped]
+        for sp in spans:
+            sp.setdefault("traceId", secrets.token_hex(16))
+            sp.setdefault("spanId", secrets.token_hex(8))
+            if self.observe:
+                sp["attributes"].append({"key": "aelio.gate.mode",
+                                         "value": {"stringValue": "observe"}})
+        return doc
+
+    def export(self) -> bool:
+        """POST decisions to an OTLP/HTTP traces endpoint. Failure never breaks the relay."""
+        import urllib.request
+        body = json.dumps(self.decisions_document()).encode()
+        req = urllib.request.Request(self.export_url, data=body, method="POST",
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                self._note(f"exported decisions to {self.export_url} (HTTP {r.status})")
+                return True
+        except OSError as e:
+            self._note(f"decision export failed: {e}")
+            return False
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -260,6 +348,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--require-session", action="store_true",
                    help="refuse tool calls that carry no conversation id, "
                         "instead of falling back to a session-wide one")
+    p.add_argument("--observe", action="store_true",
+                   help="record what would be blocked, but forward every call")
+    p.add_argument("--export", metavar="URL",
+                   help="on exit, POST decisions as OTLP JSON to this traces endpoint "
+                        "(e.g. http://127.0.0.1:8787/v1/traces)")
+    p.add_argument("--facts", metavar="PATH", default=":memory:",
+                   help="SQLite file for prerequisite facts and receipts (restart "
+                        "continuity); default keeps them in memory")
     p.add_argument("--quiet", action="store_true", help="no diagnostics on stderr")
     p.add_argument("upstream", nargs=argparse.REMAINDER,
                    help="-- command that runs the real MCP server")
@@ -273,10 +369,12 @@ def main(argv: list[str] | None = None) -> int:
     except SpecError as e:
         print(f"error: constraint spec: {e}", file=sys.stderr)
         return 2
-    server = StdioGateServer(Gate(rules), cmd, session_id=args.session,
+    from aelio.policycore import FactStore
+    server = StdioGateServer(Gate(rules, FactStore(args.facts)), cmd, session_id=args.session,
                              log=None if args.quiet else sys.stderr,
                              meta_key=args.session_meta_key,
-                             require_session=args.require_session)
+                             require_session=args.require_session,
+                             observe=args.observe, export_url=args.export)
     return server.run()
 
 

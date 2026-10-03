@@ -1,0 +1,2782 @@
+{
+  "description": "Required checklist ID -> behavior-specific evidence. Tests are pytest node ids resolved against evidence/junit.xml; artifacts name steps in the release evidence files. Checked by scripts/release_evidence.py check.",
+  "ids": {
+    "M0.01": {
+      "tests": [
+        "tests/test_acceptance.py::test_verify_refuses_a_directory_with_user_files"
+      ],
+      "artifacts": [
+        "doc:docs/REPAIR-REPORT.md",
+        "doc:docs/IMPLEMENTATION-REPORT.md",
+        "migration:source_not_modified"
+      ],
+      "note": "Process item: documents read and user material preserved are recorded in the report."
+    },
+    "M0.02": {
+      "tests": [],
+      "artifacts": [
+        "doc:docs/REPAIR-REPORT.md",
+        "doc:constraints-acceptance.txt",
+        "suite"
+      ]
+    },
+    "M0.03": {
+      "tests": [
+        "tests/test_acceptance.py::test_verify_refuses_to_reset_a_standard_workspace",
+        "tests/test_acceptance.py::test_verify_refuses_a_directory_with_user_files",
+        "tests/test_platform.py::test_workspace_refuses_to_adopt_a_non_empty_directory"
+      ],
+      "artifacts": [
+        "verify"
+      ],
+      "gaps": [
+        "no test that demo seed/benchmark leave imported otlp runs unchanged"
+      ]
+    },
+    "M0.04": {
+      "tests": [
+        "tests/test_platform.py::test_clarification_continues_the_same_task",
+        "tests/test_workflow_resume.py::test_unrelated_request_is_a_separate_task"
+      ],
+      "artifacts": [
+        "doc:docs/contracts.md"
+      ]
+    },
+    "M0.05": {
+      "tests": [
+        "tests/test_platform.py::test_tools_registry_is_public_and_versioned",
+        "tests/test_platform.py::test_error_envelope"
+      ],
+      "artifacts": [
+        "doc:docs/contracts.md"
+      ]
+    },
+    "M0.06": {
+      "tests": [
+        "tests/test_dataset_manifests.py::test_manifests_are_versioned_and_templates_are_disjoint"
+      ],
+      "artifacts": [
+        "verify:V05",
+        "verify:V15",
+        "doc:aelio/demo/fixtures/scenarios/dev.json",
+        "doc:aelio/demo/fixtures/scenarios/holdout.json"
+      ],
+      "gaps": [
+        "scenarios declare type and expected outcome/runs/fallback, but no explicit expected topology per scenario"
+      ]
+    },
+    "M0.07": {
+      "tests": [
+        "tests/test_ir.py::test_fingerprints_are_deterministic_across_runs",
+        "tests/test_store.py::test_mixed_schema_parts_still_read",
+        "tests/test_m4_cli.py::test_cli_e2e_report_matches_pipeline"
+      ],
+      "artifacts": [
+        "doc:docs/contracts.md"
+      ]
+    },
+    "M1.01": {
+      "tests": [
+        "tests/test_durability.py::test_shuffled_spans_and_independent_processes_give_the_same_variant",
+        "tests/test_durability.py::test_overlapping_batches_do_not_double_count",
+        "tests/test_platform.py::test_otlp_intake_split_duplicate_and_limits",
+        "tests/test_durability.py::test_crash_at_any_intake_stage_recovers_without_loss_or_duplication",
+        "tests/test_platform_framework_adapters.py::test_explicit_identity_wins"
+      ],
+      "artifacts": [
+        "verify:V28"
+      ],
+      "gaps": [
+        "session, task and operation ids are not compared across a restart"
+      ]
+    },
+    "M1.02": {
+      "tests": [
+        "tests/test_platform.py::test_recommendation_run_is_complete_and_evaluated",
+        "tests/test_variant_identity.py::test_model_turns_retries_and_dependencies_are_distinguished",
+        "tests/test_durability.py::test_late_span_revises_the_run_and_keeps_the_old_revision",
+        "tests/test_frameworks.py::test_pydantic_ai_paths_and_identity",
+        "tests/test_providers.py::test_live_provider_is_used_only_by_playground_workflow_runs"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "span parent, tool_batch_id, start/end times and schema version are not asserted through /runs/{id}/spans"
+      ]
+    },
+    "M1.03": {
+      "tests": [
+        "tests/test_migrate.py::test_newer_catalog_schema_is_refused_with_a_diagnostic",
+        "tests/test_migrate.py::test_restore_refuses_a_newer_or_corrupt_backup"
+      ],
+      "artifacts": [
+        "migration:schema_upgraded",
+        "migration:newer_schema_rejected_with_diagnostic"
+      ]
+    },
+    "M1.04": {
+      "tests": [
+        "tests/test_durability.py::test_overlapping_batches_do_not_double_count",
+        "tests/test_durability.py::test_overlapping_batches_do_not_double_count_cost"
+      ],
+      "artifacts": [
+        "verify:V12",
+        "verify:V25"
+      ]
+    },
+    "M1.05": {
+      "tests": [
+        "tests/test_durability.py::test_crash_at_any_intake_stage_recovers_without_loss_or_duplication"
+      ],
+      "artifacts": []
+    },
+    "M1.06": {
+      "tests": [
+        "tests/test_platform.py::test_otlp_intake_split_duplicate_and_limits",
+        "tests/test_durability.py::test_late_span_revises_the_run_and_keeps_the_old_revision",
+        "tests/test_failures.py::test_an_exception_log_fails_the_span_it_names"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "platform /v1/logs exception revision and single start/finish event not tested"
+      ]
+    },
+    "M1.07": {
+      "tests": [
+        "tests/test_durability.py::test_missing_end_marker_is_incomplete_with_a_reason",
+        "tests/test_identity_migration.py::test_missing_source_evidence_stays_unresolved",
+        "tests/test_m2_converter.py::test_missing_usage_reported_never_zeroed",
+        "tests/test_sampling.py::test_truncated_spans_are_counted",
+        "tests/test_platform_framework_adapters.py::test_golden_rows_through_the_real_intake"
+      ],
+      "artifacts": [
+        "walkthrough:U09"
+      ],
+      "gaps": [
+        "no platform fixtures for missing predecessor, unknown operation or invalid timestamp with completeness reasons"
+      ]
+    },
+    "M1.08": {
+      "tests": [
+        "tests/test_durability.py::test_overload_is_bounded_visible_and_retryable",
+        "tests/test_intake.py::test_hostile_payloads_rejected_cleanly"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "no test that the agent completes with intake down or raising"
+      ]
+    },
+    "M1.09": {
+      "tests": [
+        "tests/test_intake.py::test_real_otel_sdk_protobuf_end_to_end",
+        "tests/test_platform_framework_adapters.py::test_protobuf_matches_json",
+        "tests/test_platform_framework_adapters.py::test_golden_rows_through_the_real_intake",
+        "tests/test_intake.py::test_logs_are_accepted_spooled_and_redacted",
+        "tests/test_intake.py::test_metrics_are_accepted_and_discarded"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "logs and metrics round-trips are tested on the legacy IntakeServer, not on create_app /v1/logs and /v1/metrics"
+      ]
+    },
+    "M1.10": {
+      "tests": [
+        "tests/test_intake.py::test_content_is_redacted_before_it_reaches_disk",
+        "tests/test_platform_framework_adapters.py::test_sensitive_vendor_content_never_persists",
+        "tests/test_platform.py::test_full_retention_still_scrubs_secrets_in_logs_and_events",
+        "tests/test_failures.py::test_stacktraces_and_exception_messages_never_reach_disk"
+      ],
+      "artifacts": []
+    },
+    "M1.11": {
+      "tests": [
+        "tests/test_messages.py::test_a_withheld_body_keeps_its_slot_in_the_conversation",
+        "tests/test_visible_answer_evaluation.py::test_redacted_text_is_checked_by_hash_or_unknown",
+        "tests/test_platform_search.py::test_retention_is_enforced_on_derived_documents",
+        "tests/test_platform_framework_adapters.py::test_messages_profile_keeps_messages_but_not_vendor_output"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "the three content_availability states and reasons are not asserted on run detail"
+      ]
+    },
+    "M1.12": {
+      "tests": [
+        "tests/test_migrate.py::test_import_is_idempotent_backed_up_and_restorable",
+        "tests/test_migrate.py::test_classify_rejects_unknown_inputs",
+        "tests/test_migrate.py::test_dry_run_describes_and_changes_nothing"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "imported tool path, tokens and source/import id are not compared with the legacy rows"
+      ]
+    },
+    "M1.13": {
+      "tests": [
+        "tests/test_migrate.py::test_dry_run_describes_and_changes_nothing",
+        "tests/test_migrate.py::test_import_is_idempotent_backed_up_and_restorable",
+        "tests/test_migrate.py::test_restoring_a_pre_migration_backup_keeps_its_schema",
+        "tests/test_migrate.py::test_opening_an_older_workspace_backs_it_up_before_upgrading"
+      ],
+      "artifacts": [
+        "migration",
+        "migration:serve_backs_up_before_upgrading"
+      ]
+    },
+    "M1.14": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_late_spans_evaluation_reassignment_and_pricing_do_not_move_a_snapshot",
+        "tests/test_analytics_snapshots.py::test_old_snapshot_is_not_answered_with_current_data",
+        "tests/test_durability.py::test_late_span_revises_the_run_and_keeps_the_old_revision"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "live graph and overview totals are not re-read after a late span"
+      ]
+    },
+    "M2.01": {
+      "tests": [
+        "tests/test_failures.py::test_failure_reaches_the_event_for_every_operation_kind",
+        "tests/test_failures.py::test_status_error_is_a_failure_in_both_encodings",
+        "tests/test_turns.py::test_every_step_carries_how_long_it_took",
+        "tests/test_variant_identity.py::test_model_turns_retries_and_dependencies_are_distinguished",
+        "tests/test_mcp_policy_integration.py::test_record_result_outcome_classes_and_receipts",
+        "tests/test_atomic_operations.py::test_uncertain_write_without_effect_reconciles_to_not_applied"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "retry node end_ns in the platform graph is not asserted"
+      ]
+    },
+    "M2.02": {
+      "tests": [
+        "tests/test_variant_identity.py::test_model_turns_retries_and_dependencies_are_distinguished",
+        "tests/test_durability.py::test_extra_model_turn_splits_execution_but_not_tool_strategy",
+        "tests/test_durability.py::test_equal_start_times_are_not_reported_as_concurrent"
+      ],
+      "artifacts": [
+        "verify:V06",
+        "walkthrough:U03",
+        "shot:U03.png"
+      ]
+    },
+    "M2.03": {
+      "tests": [
+        "tests/test_durability.py::test_extra_model_turn_splits_execution_but_not_tool_strategy",
+        "tests/test_variant_identity.py::test_tool_strategy_abstracts_scheduling_explicitly"
+      ],
+      "artifacts": [
+        "verify:V06"
+      ]
+    },
+    "M2.04": {
+      "tests": [
+        "tests/test_variant_identity.py::test_serial_order_distinguishes_execution_variant",
+        "tests/test_variant_identity.py::test_tool_strategy_abstracts_scheduling_explicitly",
+        "tests/test_durability.py::test_equal_start_times_are_not_reported_as_concurrent",
+        "tests/test_repair_fixtures.py::test_otlp_repair_fixtures_have_distinct_exact_identity",
+        "tests/test_variant_identity.py::test_overlap_modes_are_distinct_execution_variants"
+      ],
+      "artifacts": [
+        "walkthrough:RU01",
+        "verify:V06"
+      ]
+    },
+    "M2.05": {
+      "tests": [
+        "tests/test_variant_identity.py::test_model_turns_retries_and_dependencies_are_distinguished",
+        "tests/test_repair_fixtures.py::test_otlp_repair_fixtures_have_distinct_exact_identity",
+        "tests/test_ir.py::test_transformed_value_still_resolves",
+        "tests/test_ir.py::test_value_from_invisible_memory_is_unknown_not_phantom"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "distinct contains/retry_of/observed_before edge types with provenance are not asserted on a platform graph"
+      ]
+    },
+    "M2.06": {
+      "tests": [
+        "tests/test_durability.py::test_equal_start_times_are_not_reported_as_concurrent",
+        "tests/test_ir.py::test_dependent_operations_are_not_parallelizable",
+        "tests/test_ir.py::test_operations_separated_by_a_model_call_are_not_parallelizable",
+        "tests/test_ir_regressions.py::test_bug3_sequential_operations_keep_their_order"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "no test that a draft from an overlapping variant generates no parallel branch"
+      ]
+    },
+    "M2.07": {
+      "tests": [
+        "tests/test_durability.py::test_ids_values_timestamps_and_model_do_not_change_the_variant",
+        "tests/test_variant_identity.py::test_ids_and_timestamps_do_not_change_identity",
+        "tests/test_ir.py::test_model_change_does_not_repartition"
+      ],
+      "artifacts": []
+    },
+    "M2.08": {
+      "tests": [
+        "tests/test_variant_identity.py::test_repeated_label_collision",
+        "tests/test_variant_identity.py::test_canonical_form_matches_brute_force_oracle",
+        "tests/test_durability.py::test_shuffled_spans_and_independent_processes_give_the_same_variant",
+        "tests/test_ir_regressions.py::test_hashing_is_stable_across_processes"
+      ],
+      "artifacts": [
+        "perf:repeated_label_canonicalization_bounded"
+      ]
+    },
+    "M2.09": {
+      "tests": [
+        "tests/test_variant_identity.py::test_model_turns_retries_and_dependencies_are_distinguished",
+        "tests/test_ir.py::test_retry_counts_do_not_change_the_shape",
+        "tests/test_m0_gates.py::test_gate2_retry_loops_collapse_cleanly",
+        "tests/browser/test_receipts_ui.py::test_retry_timeout_and_fallback_receipts_are_visible"
+      ],
+      "artifacts": [
+        "verify:V32"
+      ]
+    },
+    "M2.10": {
+      "tests": [
+        "tests/test_platform.py::test_runs_pagination_is_stable",
+        "tests/test_analytics_snapshots.py::test_pages_are_stable_under_insert_and_delete",
+        "tests/test_analytics_snapshots.py::test_compare_and_variant_views_are_frozen"
+      ],
+      "artifacts": [
+        "verify:V10"
+      ]
+    },
+    "M2.11": {
+      "tests": [
+        "tests/test_durability.py::test_missing_end_marker_is_incomplete_with_a_reason",
+        "tests/test_durability.py::test_late_span_revises_the_run_and_keeps_the_old_revision",
+        "tests/test_variant_identity.py::test_state_limit_yields_unresolved_run_scoped_identity",
+        "tests/test_identity_migration.py::test_unresolved_runs_are_excluded_from_rankings"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "same shape with and without a root end not shown to stay apart"
+      ]
+    },
+    "M2.12": {
+      "tests": [
+        "tests/test_processmap.py::test_ac12_nodes_and_edges_navigate_to_filtered_sessions",
+        "tests/test_dashboard.py::test_dfg_conserves_flow",
+        "tests/test_processmap.py::test_ac10_flow_conservation_failures_are_surfaced",
+        "tests/test_behaviour.py::test_ac10_conservation_runs_on_the_unfiltered_edge_set",
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "aggregate transitions API fields (occurrences, supporting_runs, sample_runs, note) are not tested"
+      ]
+    },
+    "M2.13": {
+      "tests": [
+        "tests/test_ir.py::test_fingerprints_are_deterministic_across_runs",
+        "tests/test_ir.py::test_fingerprint_levels_are_nested_in_specificity",
+        "tests/test_m4_cli.py::test_cli_e2e_report_matches_pipeline",
+        "tests/test_identity_migration.py::test_interrupted_rebuild_resumes_and_publishes_split_aliases",
+        "tests/browser/test_console_journeys.py::test_compare_empty_old_route_and_error_are_not_populated"
+      ],
+      "artifacts": []
+    },
+    "M3.01": {
+      "tests": [
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly"
+      ],
+      "artifacts": [
+        "verify:V22"
+      ],
+      "gaps": [
+        "completion criteria, exclusions, examples and starting-condition schema are not round-tripped through the family API"
+      ]
+    },
+    "M3.02": {
+      "tests": [
+        "tests/test_platform.py::test_operator_cannot_override_an_application_label",
+        "tests/test_spheres.py::test_soft_clusters_and_suggestions"
+      ],
+      "artifacts": [
+        "verify:V22"
+      ],
+      "gaps": [
+        "rule method, suggestion method/priority and unclassified fallback are not asserted"
+      ]
+    },
+    "M3.03": {
+      "tests": [],
+      "artifacts": [
+        "verify:V09",
+        "verify:V22"
+      ],
+      "gaps": [
+        "optional tags excluded from family totals is not tested"
+      ]
+    },
+    "M3.04": {
+      "tests": [
+        "tests/test_platform.py::test_condition_is_three_valued",
+        "tests/test_condition_filters.py::test_unknown_negation_and_intersections"
+      ],
+      "artifacts": [
+        "verify:V16"
+      ],
+      "gaps": [
+        "same entry text with different paths not shown to get the same family; router declining on unknown eligibility fact not asserted at service level"
+      ]
+    },
+    "M3.05": {
+      "tests": [
+        "tests/test_platform.py::test_clarification_continues_the_same_task",
+        "tests/test_workflow_resume.py::test_unrelated_request_is_a_separate_task"
+      ],
+      "artifacts": [
+        "verify:V04",
+        "walkthrough:U04",
+        "walkthrough:U05"
+      ]
+    },
+    "M3.06": {
+      "tests": [
+        "tests/test_platform_search.py::test_nothing_is_indexed_or_embedded_without_an_explicit_action",
+        "tests/test_console_api.py::test_search_without_an_index_says_so_rather_than_failing",
+        "tests/test_condition_filters.py::test_budget_known_true_matches_the_recorded_run",
+        "tests/test_platform.py::test_runs_pagination_is_stable"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "no-content-mode run search by tool name is not asserted"
+      ]
+    },
+    "M3.07": {
+      "tests": [
+        "tests/test_platform_search.py::test_nothing_is_indexed_or_embedded_without_an_explicit_action",
+        "tests/test_platform_search.py::test_semantic_unavailable_without_configuration",
+        "tests/test_platform_search.py::test_semantic_retrieval_through_the_real_query_path"
+      ],
+      "artifacts": [
+        "verify:V36",
+        "walkthrough:RU10"
+      ]
+    },
+    "M3.08": {
+      "tests": [
+        "tests/test_visible_answer_evaluation.py::test_imported_prose_is_unknown_coverage_not_pass",
+        "tests/test_failures.py::test_an_explicit_outcome_still_wins_over_the_inferred_one",
+        "tests/test_platform.py::test_recommendation_run_is_complete_and_evaluated"
+      ],
+      "artifacts": [
+        "verify:V21"
+      ],
+      "gaps": [
+        "app-reported status stored apart from evaluation result with versions not asserted; no model-assisted evaluation case"
+      ]
+    },
+    "M3.09": {
+      "tests": [
+        "tests/test_providers.py::test_empty_choice_is_an_honest_no_match",
+        "tests/test_visible_answer_evaluation.py::test_false_no_match_fails",
+        "tests/test_platform.py::test_clarification_continues_the_same_task",
+        "tests/test_visible_answer_evaluation.py::test_empty_claims_cannot_pass_vacuously"
+      ],
+      "artifacts": [
+        "verify:V07",
+        "walkthrough:U08"
+      ],
+      "gaps": [
+        "no infeasible request where a correct no-match evaluates pass"
+      ]
+    },
+    "M3.10": {
+      "tests": [
+        "tests/test_platform.py::test_human_review_needs_criterion_reasons_and_supersedes_without_erasing"
+      ],
+      "artifacts": [
+        "verify:V21"
+      ]
+    },
+    "M3.11": {
+      "tests": [
+        "tests/test_workflow_controls.py::test_clarification_after_fallback_is_answered_and_task_totals_add_up"
+      ],
+      "artifacts": [
+        "verify:V04",
+        "verify:V17",
+        "walkthrough:U04"
+      ]
+    },
+    "M3.12": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_populated_frozen_snapshot_and_refresh"
+      ],
+      "artifacts": [
+        "verify:V09",
+        "verify:V11"
+      ]
+    },
+    "M3.13": {
+      "tests": [
+        "tests/test_m2_converter.py::test_all_four_cached_token_spellings",
+        "tests/test_crosstab.py::test_latency_is_wall_clock_not_the_sum_of_nested_steps",
+        "tests/test_query.py::test_an_unpriced_model_makes_the_case_cost_unknown_not_smaller",
+        "tests/test_m2_converter.py::test_missing_usage_reported_never_zeroed",
+        "tests/test_pricing.py::test_unknown_model_is_unknown_not_free"
+      ],
+      "artifacts": [
+        "verify:V19"
+      ],
+      "gaps": [
+        "run tool_attempts for a retried tool is not asserted"
+      ]
+    },
+    "M3.14": {
+      "tests": [
+        "tests/test_console.py::test_ac6_below_thirty_cases_no_percentage_renders"
+      ],
+      "artifacts": [
+        "verify:V08",
+        "walkthrough:RU01",
+        "shot:RU01-connected_dag.png"
+      ],
+      "gaps": [
+        "absence of p95/savings text on low-n compare/variant pages is not asserted"
+      ]
+    },
+    "M3.15": {
+      "tests": [
+        "tests/test_sampling.py::test_unknown_is_distinct_from_unsampled",
+        "tests/test_sampling.py::test_state_reports_rather_than_guesses",
+        "tests/test_crosstab.py::test_counts_are_weighted_so_sampling_cannot_inflate_them",
+        "tests/test_dashboard.py::test_console_marks_sampled_data_as_estimates"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "sampling-weighted estimates are handled only by the legacy pipeline; the platform has no sampled-span labelling"
+      ]
+    },
+    "M3.16": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_exports_and_experiments_keep_snapshot_context",
+        "tests/test_condition_filters.py::test_sql_compilation_agrees_with_evaluation"
+      ],
+      "artifacts": [
+        "verify:V09"
+      ],
+      "gaps": [
+        "overview = family = comparison = export totals under one filtered snapshot is not asserted"
+      ]
+    },
+    "M4.01": {
+      "tests": [
+        "tests/test_platform.py::test_health_config_and_security_headers"
+      ],
+      "artifacts": [
+        "verify:V01",
+        "wheel:imports_resolve_inside_venv"
+      ],
+      "gaps": [
+        "imports are not run with sockets blocked in an empty directory"
+      ]
+    },
+    "M4.02": {
+      "tests": [
+        "tests/test_platform.py::test_error_envelope",
+        "tests/test_platform.py::test_runs_pagination_is_stable",
+        "tests/test_condition_filters.py::test_api_rejects_invalid_conditions_with_field_errors",
+        "tests/test_analytics_snapshots.py::test_old_snapshot_is_not_answered_with_current_data"
+      ],
+      "artifacts": [
+        "verify:V02",
+        "verify:V08"
+      ],
+      "gaps": [
+        "no OpenAPI-vs-docs DTO check"
+      ]
+    },
+    "M4.03": {
+      "tests": [
+        "tests/test_operations_api.py::test_mutation_replays_and_conflicts",
+        "tests/test_operations_api.py::test_rejected_request_replays_its_error",
+        "tests/test_workflow_resume.py::test_stale_expected_revision_is_a_conflict",
+        "tests/test_atomic_operations.py::test_duplicate_job_with_same_key_runs_once",
+        "tests/test_analytics_snapshots.py::test_exports_and_experiments_keep_snapshot_context"
+      ],
+      "artifacts": [
+        "verify:V30",
+        "verify:V14",
+        "verify:V22",
+        "verify:V05"
+      ]
+    },
+    "M4.04": {
+      "tests": [
+        "tests/test_platform.py::test_mutations_need_csrf_and_same_origin",
+        "tests/test_platform.py::test_unsafe_workflow_and_policy_ids_are_rejected",
+        "tests/test_intake.py::test_hostile_payloads_rejected_cleanly",
+        "tests/test_dashboard.py::test_hostile_tool_names_are_escaped",
+        "tests/test_platform.py::test_doctor_never_prints_secrets",
+        "tests/test_condition_filters.py::test_malformed_filters_are_field_level_errors"
+      ],
+      "artifacts": [
+        "verify:V23"
+      ],
+      "gaps": [
+        "hostile tool name in the live console, oversized import 413 and injection through q/condition are not tested"
+      ]
+    },
+    "M4.05": {
+      "tests": [],
+      "artifacts": [
+        "verify:V27",
+        "walkthrough:EDGE",
+        "walkthrough:RU02"
+      ],
+      "note": "Live stream hello/run events (V27); in-page stale bar and refresh on new runs (EDGE live update); frozen views stay frozen (RU02).",
+      "gaps": [
+        "SSE reset on an expired cursor and selection surviving a refresh are not asserted"
+      ]
+    },
+    "M4.06": {
+      "tests": [
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly",
+        "tests/browser/test_large_graph.py::test_large_graph_collapse_expand_search_reveal_table_and_export"
+      ],
+      "artifacts": [
+        "walkthrough:EDGE",
+        "walkthrough:CRAWL"
+      ],
+      "note": "EDGE covers history back/forward and not-found routes; the large-graph test reloads a deep link."
+    },
+    "M4.07": {
+      "tests": [
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly"
+      ],
+      "artifacts": [
+        "verify:V01",
+        "walkthrough:U01",
+        "walkthrough:U06"
+      ],
+      "gaps": [
+        "overview coverage figures and active control status are not asserted"
+      ]
+    },
+    "M4.08": {
+      "tests": [
+        "tests/test_platform.py::test_runs_pagination_is_stable",
+        "tests/test_condition_filters.py::test_budget_known_true_matches_the_recorded_run"
+      ],
+      "artifacts": [
+        "verify:V10",
+        "verify:V23",
+        "walkthrough:EDGE"
+      ],
+      "gaps": [
+        "each filter and sort is not exercised with ordering assertions"
+      ]
+    },
+    "M4.09": {
+      "tests": [
+        "tests/browser/test_large_graph.py::test_large_graph_collapse_expand_search_reveal_table_and_export",
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly"
+      ],
+      "artifacts": [
+        "walkthrough:U03"
+      ],
+      "gaps": [
+        "run timeline, initial facts, gate decisions and original spans tabs are not opened and asserted"
+      ]
+    },
+    "M4.10": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback"
+      ],
+      "artifacts": [
+        "walkthrough:U04",
+        "walkthrough:RU05",
+        "walkthrough:RU07"
+      ],
+      "gaps": [
+        "session page listing two tasks with separate outcomes is not asserted"
+      ]
+    },
+    "M4.11": {
+      "tests": [
+        "tests/test_execution_limits.py::test_cancellation_stops_the_run",
+        "tests/browser/test_console_journeys.py::test_network_failure_then_retry_reuses_the_same_key"
+      ],
+      "artifacts": [
+        "verify:V03",
+        "walkthrough:U02"
+      ],
+      "gaps": [
+        "browser cancel of a slow message and new-session id are not asserted"
+      ]
+    },
+    "M4.12": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_policies_and_connections_show_integration_capabilities"
+      ],
+      "artifacts": [
+        "verify:V25",
+        "verify:V26",
+        "walkthrough:U18"
+      ],
+      "gaps": [
+        "accepted/committed counters, oversize import error and the test-connection button are not asserted in the UI"
+      ]
+    },
+    "M4.13": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_snapshot_survives_restart"
+      ],
+      "artifacts": [
+        "verify:V28",
+        "walkthrough:U16",
+        "wheel:restart_preserves_without_duplication"
+      ],
+      "gaps": [
+        "settings and exec_variant values are not compared across restart; saved URL reopening the same view not asserted"
+      ]
+    },
+    "M5.01": {
+      "tests": [
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly"
+      ],
+      "artifacts": [
+        "verify:V22"
+      ],
+      "gaps": [
+        "family definition edit, move-tasks preview/confirm, unclassified view and version table are not driven in the browser"
+      ]
+    },
+    "M5.02": {
+      "tests": [
+        "tests/test_condition_filters.py::test_locale_string_matches",
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly"
+      ],
+      "artifacts": [
+        "walkthrough:RU02",
+        "walkthrough:U07"
+      ],
+      "gaps": [
+        "tool/execution view toggle, map edges with run links and example links are not asserted in the browser"
+      ]
+    },
+    "M5.03": {
+      "tests": [
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly"
+      ],
+      "artifacts": [
+        "walkthrough:U08",
+        "migration:old_evidence_explained_in_browser"
+      ],
+      "gaps": [
+        "variant page graph, coverage/metrics/deployment sections, member-run links and share link reload are not asserted"
+      ]
+    },
+    "M5.04": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_populated_frozen_snapshot_and_refresh",
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback"
+      ],
+      "artifacts": [
+        "verify:V11",
+        "walkthrough:RU01"
+      ],
+      "gaps": [
+        "baseline select, 4-variant render and 1/5 rejection are not asserted"
+      ]
+    },
+    "M5.05": {
+      "tests": [
+        "tests/browser/test_large_graph.py::test_large_graph_collapse_expand_search_reveal_table_and_export",
+        "tests/browser/test_workflow_editor.py::test_rename_delete_references_and_keyboard",
+        "tests/browser/test_large_graph.py::test_expanding_at_the_limit_opens_members_instead_of_exceeding_it"
+      ],
+      "artifacts": [
+        "walkthrough:U03"
+      ],
+      "gaps": [
+        "zoom/fit/reset/fullscreen controls and edge provenance in the drawer are not asserted"
+      ]
+    },
+    "M5.06": {
+      "tests": [
+        "tests/browser/test_large_graph.py::test_large_graph_collapse_expand_search_reveal_table_and_export",
+        "tests/browser/test_large_graph.py::test_expanding_at_the_limit_opens_members_instead_of_exceeding_it"
+      ],
+      "artifacts": [
+        "perf:large_graph_collapsed_bounded"
+      ]
+    },
+    "M5.07": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_empty_old_route_and_error_are_not_populated",
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly"
+      ],
+      "artifacts": [
+        "walkthrough:RU02",
+        "walkthrough:EDGE",
+        "walkthrough:U09"
+      ],
+      "gaps": [
+        "no loading-state assertion; empty/failed states asserted only on compare and runs"
+      ]
+    },
+    "M5.08": {
+      "tests": [
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly",
+        "tests/browser/test_workflow_editor.py::test_every_node_form_round_trips"
+      ],
+      "artifacts": [
+        "walkthrough:CRAWL",
+        "walkthrough:EDGE"
+      ],
+      "gaps": [
+        "tests/browser/explore.py (clicks every control) is neither run in acceptance nor mapped"
+      ]
+    },
+    "M5.09": {
+      "tests": [
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly",
+        "tests/test_console.py::test_theme_is_applied_before_first_paint"
+      ],
+      "artifacts": [
+        "walkthrough:CRAWL",
+        "walkthrough:U19"
+      ],
+      "gaps": [
+        "the mapped first-paint test checks the legacy static dashboard; the live console theme (aelio.theme) first paint and contrast are not asserted"
+      ]
+    },
+    "M5.10": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_editor_phone_layout",
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly"
+      ],
+      "artifacts": [
+        "walkthrough:CRAWL",
+        "walkthrough:U19"
+      ],
+      "gaps": [
+        "dialog bounds at 768/390 px, table action reachability and the graph's accessible table are not asserted"
+      ]
+    },
+    "M5.11": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_rename_delete_references_and_keyboard",
+        "tests/browser/test_large_graph.py::test_large_graph_collapse_expand_search_reveal_table_and_export"
+      ],
+      "artifacts": [
+        "walkthrough:EDGE"
+      ],
+      "gaps": [
+        "focus return after Escape, reduced motion and aria-live announcements are not asserted"
+      ]
+    },
+    "M5.12": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_populated_frozen_snapshot_and_refresh",
+        "tests/browser/test_large_graph.py::test_large_graph_collapse_expand_search_reveal_table_and_export",
+        "tests/test_analytics_snapshots.py::test_compare_and_variant_views_are_frozen"
+      ],
+      "artifacts": [
+        "walkthrough:RU02"
+      ],
+      "gaps": [
+        "a saved variant link reloaded after new ingest is not asserted to keep the same id and members"
+      ]
+    },
+    "M6.01": {
+      "tests": [
+        "tests/test_evidence_staleness.py::test_experiment_gate_requires_verified_visible_answers",
+        "tests/test_dataset_manifests.py::test_manifests_are_versioned_and_templates_are_disjoint",
+        "tests/test_dataset_manifests.py::test_each_case_runs_in_its_own_identical_world_copy"
+      ],
+      "artifacts": [
+        "verify:V05",
+        "verify:V15"
+      ]
+    },
+    "M6.02": {
+      "tests": [
+        "tests/test_atomic_operations.py::test_duplicate_job_with_same_key_runs_once",
+        "tests/test_platform_search.py::test_budget_stops_before_dispatch_and_publishes_nothing",
+        "tests/test_platform_search.py::test_cancellation_publishes_nothing"
+      ],
+      "artifacts": [
+        "verify:V05"
+      ],
+      "gaps": [
+        "one-worker concurrency and the full job state set (including interrupted after restart) are not asserted"
+      ]
+    },
+    "M6.03": {
+      "tests": [
+        "tests/test_atomic_operations.py::test_duplicate_job_with_same_key_runs_once",
+        "tests/test_platform_search.py::test_restart_keeps_published_and_discards_interrupted",
+        "tests/test_evidence_staleness.py::test_restart_pauses_activation_backed_by_stale_evidence",
+        "tests/test_evidence_staleness.py::test_experiment_gate_requires_verified_visible_answers",
+        "tests/test_workflow_controls.py::test_experiment_interrupted_by_a_crash_cannot_qualify_activation"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "cancelling an experiment is not shown to avoid double-counted cost"
+      ]
+    },
+    "M6.04": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_exports_and_experiments_keep_snapshot_context",
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback",
+        "tests/test_evidence_staleness.py::test_experiment_gate_requires_verified_visible_answers"
+      ],
+      "artifacts": [
+        "verify:V15"
+      ],
+      "gaps": [
+        "cost totals per arm and per-case baseline/candidate differences are not asserted"
+      ]
+    },
+    "M6.05": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback"
+      ],
+      "artifacts": [
+        "walkthrough:U11"
+      ],
+      "gaps": [
+        "experiment Cancel, Export and failure inspection are not driven in the UI"
+      ]
+    },
+    "M6.06": {
+      "tests": [],
+      "artifacts": [
+        "verify:V07",
+        "verify:V15",
+        "walkthrough:U11"
+      ]
+    },
+    "M6.07": {
+      "tests": [
+        "tests/test_evidence_staleness.py::test_experiment_gate_requires_verified_visible_answers"
+      ],
+      "artifacts": [
+        "verify:V15"
+      ],
+      "gaps": [
+        "totals over all cases including failed ones, router/fallback cost and per-task vs per-run fields are not asserted"
+      ]
+    },
+    "M6.08": {
+      "tests": [
+        "tests/test_providers.py::test_live_provider_is_used_only_by_playground_workflow_runs"
+      ],
+      "artifacts": [
+        "verify:V15",
+        "walkthrough:U11",
+        "walkthrough:U03"
+      ],
+      "gaps": [
+        "fixture label on overview/compare/variant/run pages and absence of savings claims are not asserted"
+      ]
+    },
+    "M6.09": {
+      "tests": [
+        "tests/test_console.py::test_preview_always_reports_false_positive_risk",
+        "tests/test_console.py::test_whole_case_rules_preview_as_detection_not_enforcement"
+      ],
+      "artifacts": [
+        "walkthrough:U14"
+      ],
+      "gaps": [
+        "mapped tests exercise the legacy preview module; affected_calls and potential disruption in the live policy card are not asserted"
+      ]
+    },
+    "M6.10": {
+      "tests": [],
+      "artifacts": [],
+      "note": "Optional live-provider experiment: not run (no configured provider budget); reported as unverified."
+    },
+    "M7.01": {
+      "tests": [
+        "tests/test_execution_limits.py::test_mixed_parallel_branches_execute_and_validate",
+        "tests/test_execution_limits.py::test_explicit_zero_retry_means_one_attempt",
+        "tests/browser/test_workflow_editor.py::test_every_node_form_round_trips",
+        "tests/test_execution_limits.py::test_injected_clock_deadline_is_exact",
+        "tests/test_execution_limits.py::test_exhausted_deadline_does_not_authorize_fallback"
+      ],
+      "artifacts": [
+        "verify:V14"
+      ]
+    },
+    "M7.02": {
+      "tests": [
+        "tests/test_execution_limits.py::test_validator_rejects_refs_not_available_on_every_path",
+        "tests/browser/test_workflow_editor.py::test_yaml_sync_invalid_yaml_unknown_fields_and_conflict",
+        "tests/test_workflow_controls.py::test_validator_rejects_unsafe_workflows"
+      ],
+      "artifacts": [
+        "verify:V14"
+      ]
+    },
+    "M7.03": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "draft source variant/snapshot provenance and no activation after drafting are not asserted"
+      ]
+    },
+    "M7.04": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_author_bind_condition_zero_retry_save_reload_execute"
+      ],
+      "artifacts": [
+        "verify:V14",
+        "verify:V16",
+        "walkthrough:U10",
+        "walkthrough:U12"
+      ]
+    },
+    "M7.05": {
+      "tests": [
+        "tests/test_platform.py::test_condition_is_three_valued"
+      ],
+      "artifacts": [
+        "verify:V16"
+      ],
+      "gaps": [
+        "the route span's aelio.route.overhead_ms and non-reuse of earlier task facts are not asserted"
+      ]
+    },
+    "M7.06": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_author_bind_condition_zero_retry_save_reload_execute"
+      ],
+      "artifacts": [
+        "verify:V16",
+        "walkthrough:U12"
+      ]
+    },
+    "M7.07": {
+      "tests": [
+        "tests/test_mcp_server.py::test_blocked_call_never_reaches_the_tool_server",
+        "tests/test_policy_provenance.py::test_enforced_prerequisite_reports_missing_scope_and_receipt_provenance",
+        "tests/test_workflow_controls.py::test_enforced_policy_blocks_a_workflow_tool_call"
+      ],
+      "artifacts": [
+        "verify:V19",
+        "walkthrough:U14"
+      ]
+    },
+    "M7.08": {
+      "tests": [
+        "tests/test_gate_scope.py::test_failed_verification_never_authorizes_a_refund",
+        "tests/test_mcp_policy_integration.py::test_wrong_order_wrong_task_wrong_resource",
+        "tests/test_mcp_policy_integration.py::test_shared_vectors_agree"
+      ],
+      "artifacts": [
+        "verify:V33",
+        "walkthrough:RU07"
+      ]
+    },
+    "M7.09": {
+      "tests": [
+        "tests/test_gate_scope.py::test_observe_mode_forwards_the_full_tool_inventory",
+        "tests/test_mcp_policy_integration.py::test_observe_forwards_exact_inventory",
+        "tests/test_workflow_controls.py::test_shadow_activation_never_routes_or_pins"
+      ],
+      "artifacts": [
+        "walkthrough:RU07"
+      ]
+    },
+    "M7.10": {
+      "tests": [
+        "tests/test_workflow_resume.py::test_fallback_handoff_ends_the_execution_failed_not_completed",
+        "tests/test_execution_limits.py::test_exhausted_deadline_does_not_authorize_fallback"
+      ],
+      "artifacts": [
+        "verify:V17",
+        "walkthrough:U13"
+      ],
+      "gaps": [
+        "carried results, ops and remaining budget handed to the fallback agent are not asserted"
+      ]
+    },
+    "M7.11": {
+      "tests": [
+        "tests/test_workflow_restart.py::test_crash_during_read_resumes_without_repeating_completed_work",
+        "tests/test_workflow_restart.py::test_restart_while_waiting_then_answer_resumes",
+        "tests/test_workflow_resume.py::test_legacy_names_only_checkpoint_migrates_to_interrupted"
+      ],
+      "artifacts": [
+        "walkthrough:RU05"
+      ]
+    },
+    "M7.12": {
+      "tests": [
+        "tests/test_atomic_operations.py::test_uncertain_refund_is_reconciled_not_repeated",
+        "tests/test_atomic_operations.py::test_unreconcilable_uncertain_write_blocks_next_write",
+        "tests/test_workflow_restart.py::test_crash_after_a_write_never_repeats_it"
+      ],
+      "artifacts": [
+        "verify:V20",
+        "walkthrough:U15"
+      ]
+    },
+    "M7.13": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_author_bind_condition_zero_retry_save_reload_execute",
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback",
+        "tests/test_workflow_controls.py::test_lifecycle_audit_and_pause_persist_across_restart"
+      ],
+      "artifacts": [
+        "verify:V18",
+        "verify:V28",
+        "walkthrough:U16"
+      ]
+    },
+    "M7.14": {
+      "tests": [
+        "tests/test_evidence_staleness.py::test_experiment_gate_requires_verified_visible_answers",
+        "tests/test_evidence_staleness.py::test_restart_pauses_activation_backed_by_stale_evidence",
+        "tests/test_workflow_controls.py::test_activation_scope_excludes_other_agents_families_and_live_traffic"
+      ],
+      "artifacts": [
+        "migration:old_activation_cannot_requalify",
+        "walkthrough:U12"
+      ],
+      "gaps": [
+        "activation scope is always taken from the review (callers cannot widen it), but no test requests a wider scope; a passing evaluation creating no activation is not asserted"
+      ]
+    },
+    "M7.15": {
+      "tests": [
+        "tests/test_workflow_resume.py::test_new_activation_does_not_change_in_flight_pin",
+        "tests/test_workflow_resume.py::test_execution_identity_is_pinned_across_runs",
+        "tests/test_workflow_controls.py::test_allocation_is_stable_and_proportional",
+        "tests/test_workflow_controls.py::test_partial_allocation_pins_each_task_route"
+      ],
+      "artifacts": [
+        "verify:V18",
+        "walkthrough:U17"
+      ]
+    },
+    "M7.16": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_policies_and_connections_show_integration_capabilities",
+        "tests/test_console.py::test_whole_case_rules_preview_as_detection_not_enforcement"
+      ],
+      "artifacts": [
+        "walkthrough:U14",
+        "walkthrough:EDGE"
+      ],
+      "gaps": [
+        "rule editing, invalid-rule field errors and disabling are not driven in the browser"
+      ]
+    },
+    "M7.17": {
+      "tests": [
+        "tests/test_examples.py::test_mcp_gate_enforce_and_observe_land_on_their_runs",
+        "tests/test_mcp_policy_integration.py::test_enforce_list_then_call_round_trip",
+        "tests/test_mcp_server.py::test_require_session_refuses_calls_it_cannot_scope",
+        "tests/test_mcp_policy_integration.py::test_failed_or_unverifiable_prerequisite_grants_nothing"
+      ],
+      "artifacts": [
+        "wheel:installed_mcp_example_runs",
+        "walkthrough:U18"
+      ]
+    },
+    "M7.18": {
+      "tests": [
+        "tests/test_examples.py::test_runtime_integration_routes_through_execute_or_fallback"
+      ],
+      "artifacts": [
+        "wheel:installed_runtime_example_runs",
+        "doc:docs/operations.md"
+      ]
+    },
+    "M8.01": {
+      "tests": [
+        "tests/test_platform.py::test_intake_token_requirement_is_a_real_setting"
+      ],
+      "artifacts": [
+        "verify:V24",
+        "walkthrough:RU10"
+      ],
+      "gaps": [
+        "Settings 'Rebuild derived views' job and the effect of every editable setting are not asserted"
+      ]
+    },
+    "M8.02": {
+      "tests": [
+        "tests/test_cli_serve.py::test_serve_refuses_a_busy_port_before_touching_the_workspace",
+        "tests/test_acceptance.py::test_cli_without_restart_exits_nonzero"
+      ],
+      "artifacts": [
+        "wheel:documented_cli_commands_answer",
+        "wheel:doctor_passes",
+        "migration"
+      ],
+      "gaps": [
+        "demo seed, demo benchmark and start.sh --no-open are not run in the wheel smoke; the smoke installs with constraints-acceptance.txt, not the documented constraints.txt"
+      ]
+    },
+    "M8.03": {
+      "tests": [],
+      "artifacts": [
+        "wheel:packaged_assets_fixtures_examples",
+        "wheel:serve_starts",
+        "wheel:console_and_assets_served"
+      ]
+    },
+    "M8.04": {
+      "tests": [
+        "tests/test_providers.py::test_configuration_is_explicit_and_key_is_never_shown",
+        "tests/test_providers.py::test_request_shape_and_grounded_result",
+        "tests/test_providers.py::test_serve_refuses_live_provider_without_configuration",
+        "tests/test_platform_search.py::test_semantic_unavailable_without_configuration"
+      ],
+      "artifacts": [
+        "verify:V01",
+        "wheel:installed_verify_passes_with_restart"
+      ],
+      "gaps": [
+        "verify is not run with non-loopback sockets blocked"
+      ]
+    },
+    "M8.05": {
+      "tests": [
+        "tests/test_m4_cli.py::test_cli_e2e_report_matches_pipeline",
+        "tests/test_m4_cli.py::test_generate_subcommand",
+        "tests/test_m5_gate.py::test_proxy_end_to_end_block_and_recover",
+        "tests/test_mcp_server.py::test_blocked_call_never_reaches_the_tool_server"
+      ],
+      "artifacts": [
+        "wheel:documented_cli_commands_answer"
+      ],
+      "gaps": [
+        "no aelio ingest smoke run"
+      ]
+    },
+    "M8.06": {
+      "tests": [
+        "tests/test_platform_search.py::test_restart_keeps_published_and_discards_interrupted",
+        "tests/test_atomic_operations.py::test_unclaimed_reservation_is_retryable_after_restart"
+      ],
+      "artifacts": [
+        "wheel:graceful_shutdown",
+        "wheel:restart_preserves_without_duplication",
+        "verify:V28"
+      ],
+      "gaps": [
+        "restart on the same port after SIGTERM and an in-flight job recorded interrupted after SIGTERM are not tested"
+      ]
+    },
+    "M8.07": {
+      "tests": [
+        "tests/test_platform.py::test_doctor_never_prints_secrets",
+        "tests/test_intake.py::test_healthz_reports_the_other_two_pipelines",
+        "tests/test_platform.py::test_health_config_and_security_headers",
+        "tests/test_workflow_controls.py::test_diagnostics_report_pipeline_state_without_content"
+      ],
+      "artifacts": [
+        "wheel:doctor_passes"
+      ]
+    },
+    "M8.08": {
+      "tests": [],
+      "artifacts": [
+        "doc:docs/operations.md",
+        "doc:docs/contracts.md",
+        "doc:README.md",
+        "wheel:documented_cli_commands_answer"
+      ]
+    },
+    "M8.09": {
+      "tests": [
+        "tests/test_examples.py::test_otlp_external_agent_batch_and_dependencies",
+        "tests/test_examples.py::test_mcp_gate_enforce_and_observe_land_on_their_runs",
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly",
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback",
+        "tests/test_release_evidence.py::test_suite_artifact_requires_clean_lint"
+      ],
+      "artifacts": [
+        "suite",
+        "wheel",
+        "verify",
+        "walkthrough"
+      ],
+      "note": "The suite artifact passes only with pytest exit 0 and a clean ruff run (recorded in suite.json)."
+    },
+    "M8.10": {
+      "tests": [],
+      "artifacts": [
+        "perf",
+        "perf:observation_overhead_measured"
+      ]
+    },
+    "M8.11": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_populated_frozen_snapshot_and_refresh",
+        "tests/browser/test_console_journeys.py::test_compare_empty_old_route_and_error_are_not_populated"
+      ],
+      "artifacts": [
+        "shot:U03.png",
+        "shot:RU01-connected_dag.png",
+        "shot:RU02-stale.png",
+        "shot:U11.png",
+        "shot:U19.png",
+        "shot:large-graph-revealed.png",
+        "shot:compare-empty.png",
+        "shot:compare-frozen-dark-desktop.png",
+        "shot:journey-task-receipts.png",
+        "shot:editor-all-forms.png",
+        "shot:old-variant.png",
+        "shot:old-activation.png"
+      ],
+      "gaps": [
+        "no inspected screenshots of overview, runs list, families, policies, settings, connections or playground, and none of an error state"
+      ]
+    },
+    "M8.12": {
+      "tests": [
+        "tests/test_acceptance.py::test_faulty_behaviour_and_omitted_restart_fail_verification",
+        "tests/test_acceptance.py::test_cli_without_restart_exits_nonzero",
+        "tests/test_acceptance.py::test_acceptance_journey_passes"
+      ],
+      "artifacts": [
+        "verify"
+      ],
+      "gaps": [
+        "no CLI case where a check fails and the exit code is 1"
+      ]
+    },
+    "M8.13": {
+      "tests": [
+        "tests/test_release_evidence.py::test_complete_current_evidence_passes"
+      ],
+      "artifacts": [
+        "doc:docs/REPAIR-REPORT.md"
+      ]
+    },
+    "M8.14": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough",
+        "wheel"
+      ],
+      "gaps": [
+        "the walkthrough runs in-process from the checkout and uses raw API calls in places; it is not run against an installed wheel through the UI only"
+      ]
+    },
+    "R0.01": {
+      "tests": [],
+      "artifacts": [
+        "doc:docs/REPAIR-REPORT.md"
+      ],
+      "gaps": [
+        "out/workspace (the user's console workspace) was upgraded from schema 3 to 9 by a restart before the backup-on-open fix existed; this overwrote user work without a backup and is recorded as an open R0 violation"
+      ]
+    },
+    "R0.02": {
+      "tests": [],
+      "artifacts": [
+        "doc:docs/REPAIR-REPORT.md",
+        "doc:constraints-acceptance.txt",
+        "suite"
+      ]
+    },
+    "R0.03": {
+      "tests": [],
+      "artifacts": [
+        "doc:docs/REPAIR-REPORT.md"
+      ],
+      "gaps": [
+        "repair rows list ID, status and evidence only; affected original IDs, code paths, exact commands and per-ID limitations are not tabulated"
+      ]
+    },
+    "R0.04": {
+      "tests": [
+        "tests/test_variant_identity.py::test_serial_order_distinguishes_execution_variant",
+        "tests/test_variant_identity.py::test_tool_strategy_abstracts_scheduling_explicitly",
+        "tests/test_variant_identity.py::test_repeated_label_collision",
+        "tests/test_condition_filters.py::test_budget_known_true_matches_the_recorded_run",
+        "tests/test_condition_filters.py::test_locale_string_matches",
+        "tests/test_visible_answer_evaluation.py::test_fabricated_visible_text_does_not_pass",
+        "tests/test_atomic_operations.py::test_concurrent_same_key_executes_once",
+        "tests/test_workflow_resume.py::test_clarification_resumes_and_reuses_saved_output",
+        "tests/test_execution_limits.py::test_tool_timeout_bounds_the_call",
+        "tests/test_execution_limits.py::test_explicit_zero_retry_means_one_attempt",
+        "tests/test_gate_scope.py::test_observe_mode_forwards_the_full_tool_inventory",
+        "tests/test_gate_scope.py::test_failed_verification_never_authorizes_a_refund",
+        "tests/test_analytics_snapshots.py::test_old_snapshot_is_not_answered_with_current_data"
+      ],
+      "artifacts": [
+        "doc:docs/REPAIR-REPORT.md"
+      ],
+      "note": "The 13 regressions that failed before repair (regressions-before.txt). The 14th collected regression (sixth in collection order, between the condition-filter and visible-answer tests) passed before repair; the captured output does not name it."
+    },
+    "R0.05": {
+      "tests": [],
+      "artifacts": [
+        "doc:docs/REPAIR-REPORT.md"
+      ],
+      "gaps": [
+        "the inventory is grouped (9 rows); activations, pause/rollback, assignments, policies, human evaluations, maintenance and checkpoint continuation are not itemised, persisted JSON references are not listed, and routes are not classified repeatable vs reservation"
+      ]
+    },
+    "R0.06": {
+      "tests": [
+        "tests/test_release_evidence.py::test_source_manifest_excludes_docs_secrets_and_runtime_data"
+      ],
+      "artifacts": [
+        "doc:docs/REPAIR-REPORT.md"
+      ],
+      "gaps": [
+        "the user workspace upgrade without backup (see R0.01) is an open violation of 'do not overwrite user material'"
+      ]
+    },
+    "R1.01": {
+      "tests": [
+        "tests/test_variant_identity.py::test_serial_order_distinguishes_execution_variant",
+        "tests/test_variant_identity.py::test_tool_strategy_abstracts_scheduling_explicitly",
+        "tests/test_durability.py::test_equal_start_times_are_not_reported_as_concurrent"
+      ],
+      "artifacts": [
+        "doc:docs/contracts.md"
+      ],
+      "gaps": [
+        "no assertion that serial runs carry no invented consumes edge"
+      ]
+    },
+    "R1.02": {
+      "tests": [
+        "tests/test_variant_identity.py::test_serial_order_distinguishes_execution_variant",
+        "tests/test_repair_fixtures.py::test_otlp_repair_fixtures_have_distinct_exact_identity"
+      ],
+      "artifacts": [
+        "verify:V37",
+        "walkthrough:RU01"
+      ]
+    },
+    "R1.03": {
+      "tests": [
+        "tests/test_variant_identity.py::test_repeated_label_collision",
+        "tests/test_repair_fixtures.py::test_otlp_repair_fixtures_have_distinct_exact_identity"
+      ],
+      "artifacts": [
+        "walkthrough:RU01"
+      ]
+    },
+    "R1.04": {
+      "tests": [
+        "tests/test_variant_identity.py::test_ids_and_timestamps_do_not_change_identity",
+        "tests/test_variant_identity.py::test_model_turns_retries_and_dependencies_are_distinguished",
+        "tests/test_variant_identity.py::test_terminal_state_is_part_of_execution_identity",
+        "tests/test_durability.py::test_shuffled_spans_and_independent_processes_give_the_same_variant",
+        "tests/test_variant_identity.py::test_overlap_modes_are_distinct_execution_variants"
+      ],
+      "artifacts": []
+    },
+    "R1.05": {
+      "tests": [
+        "tests/test_variant_identity.py::test_canonical_form_matches_brute_force_oracle",
+        "tests/test_variant_identity.py::test_values_are_never_tie_breakers"
+      ],
+      "artifacts": []
+    },
+    "R1.06": {
+      "tests": [
+        "tests/test_variant_identity.py::test_state_limit_yields_unresolved_run_scoped_identity",
+        "tests/test_variant_identity.py::test_cyclic_evidence_is_reported",
+        "tests/test_identity_migration.py::test_unresolved_runs_are_excluded_from_rankings"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "no test that an unresolved identity cannot start a qualifying experiment or activation, or that repeated calls return the same unresolved id"
+      ]
+    },
+    "R1.07": {
+      "tests": [
+        "tests/test_identity_migration.py::test_interrupted_rebuild_resumes_and_publishes_split_aliases",
+        "tests/test_identity_migration.py::test_migrate_publishes_identities_before_it_exits"
+      ],
+      "artifacts": [
+        "migration:identities_rebuilt_with_aliases",
+        "migration:old_variant_link_explains_split",
+        "migration:old_evidence_explained_in_browser"
+      ]
+    },
+    "R1.08": {
+      "tests": [
+        "tests/test_identity_migration.py::test_interrupted_rebuild_resumes_and_publishes_split_aliases",
+        "tests/test_identity_migration.py::test_missing_source_evidence_stays_unresolved",
+        "tests/test_identity_migration.py::test_startup_schedules_rebuild_job",
+        "tests/test_identity_migration.py::test_startup_retries_a_rebuild_whose_job_already_ended",
+        "tests/test_identity_migration.py::test_migrate_publishes_identities_before_it_exits"
+      ],
+      "artifacts": [
+        "migration:rebuild_killed_mid_staging",
+        "migration:resumed_rebuild_publishes_same_generation",
+        "migration:repeated_rebuild_is_noop"
+      ]
+    },
+    "R1.09": {
+      "tests": [
+        "tests/test_condition_filters.py::test_typed_values_are_not_interchangeable",
+        "tests/test_condition_filters.py::test_malformed_filters_are_field_level_errors",
+        "tests/test_condition_filters.py::test_sql_compilation_agrees_with_evaluation",
+        "tests/test_condition_filters.py::test_null_zero_empty_and_hostile_values"
+      ],
+      "artifacts": []
+    },
+    "R1.10": {
+      "tests": [
+        "tests/test_condition_filters.py::test_budget_known_true_matches_the_recorded_run",
+        "tests/test_condition_filters.py::test_locale_string_matches",
+        "tests/test_condition_filters.py::test_unknown_negation_and_intersections",
+        "tests/test_condition_filters.py::test_api_rejects_invalid_conditions_with_field_errors"
+      ],
+      "artifacts": [
+        "walkthrough:RU02"
+      ],
+      "gaps": [
+        "deployment intersection is tested only with a non-existent deployment; missing-fact negation is not exercised through /api/v1/runs"
+      ]
+    },
+    "R2.01": {
+      "tests": [
+        "tests/test_visible_answer_evaluation.py::test_malicious_provider_prose_never_reaches_the_user",
+        "tests/test_visible_answer_evaluation.py::test_demo_api_answer_matches_canonical_rendering",
+        "tests/test_providers.py::test_invented_product_is_rejected"
+      ],
+      "artifacts": [
+        "verify:V31"
+      ]
+    },
+    "R2.02": {
+      "tests": [
+        "tests/test_visible_answer_evaluation.py::test_fabricated_visible_text_does_not_pass",
+        "tests/test_visible_answer_evaluation.py::test_redacted_text_is_checked_by_hash_or_unknown"
+      ],
+      "artifacts": [
+        "verify:V31"
+      ],
+      "gaps": [
+        "stored evaluator_version and source catalog/world version on the evaluation row are not asserted"
+      ]
+    },
+    "R2.03": {
+      "tests": [
+        "tests/test_visible_answer_evaluation.py::test_fabricated_structured_claims_fail",
+        "tests/test_visible_answer_evaluation.py::test_unavailable_item_described_as_available",
+        "tests/test_visible_answer_evaluation.py::test_wrong_product_fails",
+        "tests/test_visible_answer_evaluation.py::test_false_no_match_fails",
+        "tests/test_visible_answer_evaluation.py::test_empty_claims_cannot_pass_vacuously"
+      ],
+      "artifacts": [
+        "walkthrough:RU03"
+      ]
+    },
+    "R2.04": {
+      "tests": [
+        "tests/test_visible_answer_evaluation.py::test_imported_prose_is_unknown_coverage_not_pass",
+        "tests/test_visible_answer_evaluation.py::test_redacted_text_is_checked_by_hash_or_unknown"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "aggregates and denominators are not checked for unknown cases being kept out of passes"
+      ]
+    },
+    "R2.05": {
+      "tests": [
+        "tests/test_evidence_staleness.py::test_experiment_gate_requires_verified_visible_answers",
+        "tests/test_evidence_staleness.py::test_restart_pauses_activation_backed_by_stale_evidence"
+      ],
+      "artifacts": [
+        "migration:old_evaluation_inspectable_without_visible_coverage",
+        "walkthrough:RU03"
+      ],
+      "gaps": [
+        "no case with correct hidden JSON but tampered visible text blocked by the gate; coverage in variant ranking and exports not asserted"
+      ]
+    },
+    "R3.01": {
+      "tests": [
+        "tests/test_atomic_operations.py::test_same_key_different_request_conflicts",
+        "tests/test_atomic_operations.py::test_concurrent_same_key_executes_once",
+        "tests/test_atomic_operations.py::test_request_hash_is_canonical_and_keys_are_scoped"
+      ],
+      "artifacts": [
+        "verify:V30"
+      ]
+    },
+    "R3.02": {
+      "tests": [
+        "tests/test_atomic_operations.py::test_separate_connections_reserve_once",
+        "tests/test_atomic_operations.py::test_separate_processes_reserve_once",
+        "tests/test_atomic_operations.py::test_concurrent_same_key_executes_once"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "no cross-process handler counter (thread-level only)"
+      ]
+    },
+    "R3.03": {
+      "tests": [
+        "tests/test_operations_api.py::test_mutation_replays_and_conflicts",
+        "tests/test_operations_api.py::test_slow_message_returns_202_and_polls_to_completion",
+        "tests/test_operations_api.py::test_message_key_with_different_text_is_409"
+      ],
+      "artifacts": [
+        "verify:V30"
+      ]
+    },
+    "R3.04": {
+      "tests": [
+        "tests/test_atomic_operations.py::test_duplicate_job_with_same_key_runs_once",
+        "tests/test_operations_api.py::test_rejected_request_replays_its_error",
+        "tests/test_operations_api.py::test_mutation_replays_and_conflicts"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "audit row tied to the operation and handler-call count for a real job kind are not asserted"
+      ]
+    },
+    "R3.05": {
+      "tests": [
+        "tests/test_operations_api.py::test_slow_message_returns_202_and_polls_to_completion",
+        "tests/browser/test_console_journeys.py::test_network_failure_then_retry_reuses_the_same_key"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "after a 202 completes, live_tasks terminal status and the session's user/agent messages are not asserted"
+      ]
+    },
+    "R3.06": {
+      "tests": [
+        "tests/test_atomic_operations.py::test_stale_claim_cannot_complete",
+        "tests/test_atomic_operations.py::test_unclaimed_reservation_is_retryable_after_restart",
+        "tests/test_atomic_operations.py::test_startup_reconciles_writes_left_started"
+      ],
+      "artifacts": []
+    },
+    "R3.07": {
+      "tests": [
+        "tests/test_mcp_policy_integration.py::test_record_result_outcome_classes_and_receipts",
+        "tests/test_policy_provenance.py::test_enforced_prerequisite_reports_missing_scope_and_receipt_provenance",
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "receipt task_id, resource, schema_version, argument_hash, transport/business outcome, downstream key and a started row before return are not all asserted"
+      ]
+    },
+    "R3.08": {
+      "tests": [
+        "tests/test_atomic_operations.py::test_uncertain_refund_is_reconciled_not_repeated",
+        "tests/test_atomic_operations.py::test_uncertain_write_without_effect_reconciles_to_not_applied",
+        "tests/test_atomic_operations.py::test_unreconcilable_uncertain_write_blocks_next_write"
+      ],
+      "artifacts": [
+        "doc:docs/contracts.md"
+      ],
+      "gaps": [
+        "the shipped fixture refund is NOT one transaction with its receipt: the guarantee is a durable UNIQUE idempotency record in the effect store plus reconciliation (plan section 14.2 alternative, documented in docs/contracts.md); the requirement text as written is not met"
+      ]
+    },
+    "R3.09": {
+      "tests": [
+        "tests/test_atomic_operations.py::test_concurrent_same_key_executes_once",
+        "tests/test_atomic_operations.py::test_separate_processes_reserve_once",
+        "tests/test_atomic_operations.py::test_replay_after_completion_returns_original",
+        "tests/test_atomic_operations.py::test_duplicate_job_with_same_key_runs_once",
+        "tests/test_workflow_restart.py::test_crash_after_a_write_never_repeats_it",
+        "tests/test_platform.py::test_refund_is_never_issued_twice_for_an_order"
+      ],
+      "artifacts": [
+        "verify:V30"
+      ],
+      "gaps": [
+        "no same-key duplicate activation test; no subprocess crash at reservation or before response"
+      ]
+    },
+    "R3.10": {
+      "tests": [
+        "tests/test_atomic_operations.py::test_retention_never_purges_in_flight"
+      ],
+      "artifacts": [
+        "doc:docs/contracts.md",
+        "doc:docs/operations.md"
+      ],
+      "gaps": [
+        "purge is not tested against pending/uncertain operations or reusable write receipts"
+      ]
+    },
+    "R4.01": {
+      "tests": [
+        "tests/test_workflow_resume.py::test_execution_identity_is_pinned_across_runs",
+        "tests/test_workflow_resume.py::test_execution_pins_definition_hash_and_activation"
+      ],
+      "artifacts": [
+        "verify:V29",
+        "walkthrough:RU05"
+      ]
+    },
+    "R4.02": {
+      "tests": [
+        "tests/test_workflow_resume.py::test_clarification_resumes_and_reuses_saved_output",
+        "tests/test_workflow_resume.py::test_answered_wait_node_is_succeeded_after_resume",
+        "tests/test_workflow_restart.py::test_restart_while_waiting_then_answer_resumes"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "revision increments, persisted facts, resume target, receipt refs and budget in the checkpoint are not all asserted"
+      ]
+    },
+    "R4.03": {
+      "tests": [
+        "tests/test_workflow_resume.py::test_clarification_resumes_and_reuses_saved_output",
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback"
+      ],
+      "artifacts": [
+        "verify:V29"
+      ]
+    },
+    "R4.04": {
+      "tests": [
+        "tests/test_workflow_resume.py::test_invalid_answer_keeps_waiting_with_field_errors",
+        "tests/test_workflow_resume.py::test_unrelated_request_is_a_separate_task",
+        "tests/test_workflow_resume.py::test_new_activation_does_not_change_in_flight_pin"
+      ],
+      "artifacts": []
+    },
+    "R4.05": {
+      "tests": [
+        "tests/test_workflow_resume.py::test_identical_clarification_retry_replays",
+        "tests/test_workflow_resume.py::test_competing_answers_only_one_advances",
+        "tests/test_workflow_resume.py::test_stale_expected_revision_is_a_conflict"
+      ],
+      "artifacts": []
+    },
+    "R4.06": {
+      "tests": [
+        "tests/test_workflow_restart.py::test_crash_during_read_resumes_without_repeating_completed_work",
+        "tests/test_workflow_restart.py::test_restart_while_waiting_then_answer_resumes",
+        "tests/test_workflow_restart.py::test_crash_after_answer_claim_resumes_automatically"
+      ],
+      "artifacts": [
+        "walkthrough:RU05"
+      ],
+      "gaps": [
+        "no stale or incompatible checkpoint is rejected after a restart"
+      ]
+    },
+    "R4.07": {
+      "tests": [
+        "tests/test_workflow_resume.py::test_legacy_names_only_checkpoint_migrates_to_interrupted",
+        "tests/test_workflow_resume.py::test_expired_clarification_starts_a_new_task",
+        "tests/test_workflow_resume.py::test_retention_blocked_checkpoint_is_not_resumed",
+        "tests/test_workflow_restart.py::test_crash_after_a_write_never_repeats_it"
+      ],
+      "artifacts": [
+        "migration:names_only_checkpoint_interrupted"
+      ],
+      "gaps": [
+        "no uncertain-write checkpoint (reconcile=None) asserted to keep no fabricated output"
+      ]
+    },
+    "R4.08": {
+      "tests": [
+        "tests/test_execution_limits.py::test_waiting_segment_is_not_charged_and_downtime_is",
+        "tests/test_execution_limits.py::test_clock_moving_backwards_never_adds_budget",
+        "tests/test_workflow_resume.py::test_waiting_time_does_not_consume_active_deadline",
+        "tests/test_workflow_restart.py::test_downtime_past_the_deadline_fails_without_fallback",
+        "tests/test_workflow_resume.py::test_expired_clarification_starts_a_new_task"
+      ],
+      "artifacts": [
+        "doc:docs/contracts.md"
+      ],
+      "gaps": [
+        "expiry is tested in one process only, not across a restart"
+      ]
+    },
+    "R4.09": {
+      "tests": [
+        "tests/test_execution_limits.py::test_explicit_zero_retry_means_one_attempt",
+        "tests/test_execution_limits.py::test_omitted_retry_uses_registry_policy",
+        "tests/test_execution_limits.py::test_node_retry_is_capped_by_registry_maximum",
+        "tests/test_execution_limits.py::test_non_retryable_failure_is_one_attempt",
+        "tests/test_workflow_controls.py::test_validator_rejects_unsafe_workflows"
+      ],
+      "artifacts": [
+        "verify:V32"
+      ]
+    },
+    "R4.10": {
+      "tests": [
+        "tests/test_execution_limits.py::test_budget_reservations_are_atomic",
+        "tests/test_execution_limits.py::test_parallel_branches_cannot_exceed_a_one_call_budget"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "max_model_calls and max_fallbacks limits are not tested; failed-attempt usage in task totals not asserted"
+      ]
+    },
+    "R4.11": {
+      "tests": [
+        "tests/test_execution_limits.py::test_tool_timeout_bounds_the_call",
+        "tests/test_execution_limits.py::test_provider_timeout_is_bounded_by_remaining_deadline",
+        "tests/test_execution_limits.py::test_exhausted_deadline_does_not_authorize_fallback",
+        "tests/test_execution_limits.py::test_injected_clock_deadline_is_exact",
+        "tests/test_execution_limits.py::test_late_branch_result_cannot_satisfy_join"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "no case with a deadline shorter than the node timeout"
+      ]
+    },
+    "R4.12": {
+      "tests": [
+        "tests/test_execution_limits.py::test_process_isolated_tool_is_terminated_on_timeout",
+        "tests/test_execution_limits.py::test_registry_rejects_unsupported_hard_cancellation",
+        "tests/test_execution_limits.py::test_cancellation_stops_the_run",
+        "tests/test_execution_limits.py::test_tool_timeout_bounds_the_call"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "no cancellation during a running tool asserting no further dispatch"
+      ]
+    },
+    "R4.13": {
+      "tests": [
+        "tests/test_execution_limits.py::test_late_branch_result_cannot_satisfy_join",
+        "tests/test_execution_limits.py::test_process_isolated_tool_is_terminated_on_timeout"
+      ],
+      "artifacts": [
+        "wheel:graceful_shutdown"
+      ],
+      "gaps": [
+        "late prerequisite success not shown to leave the refund blocked; shutdown with a hung tool not bounded in a test"
+      ]
+    },
+    "R4.14": {
+      "tests": [
+        "tests/test_execution_limits.py::test_injected_clock_deadline_is_exact",
+        "tests/test_execution_limits.py::test_process_isolated_tool_is_terminated_on_timeout",
+        "tests/test_execution_limits.py::test_parallel_branches_cannot_exceed_a_one_call_budget",
+        "tests/test_execution_limits.py::test_explicit_zero_retry_means_one_attempt",
+        "tests/test_execution_limits.py::test_cancellation_stops_the_run",
+        "tests/test_workflow_restart.py::test_crash_during_read_resumes_without_repeating_completed_work",
+        "tests/test_workflow_restart.py::test_crash_after_a_write_never_repeats_it",
+        "tests/test_execution_limits.py::test_waiting_segment_is_not_charged_and_downtime_is",
+        "tests/test_workflow_restart.py::test_restart_while_waiting_then_answer_resumes",
+        "tests/test_workflow_restart.py::test_downtime_past_the_deadline_fails_without_fallback"
+      ],
+      "artifacts": []
+    },
+    "R4.15": {
+      "tests": [
+        "tests/test_execution_limits.py::test_mixed_parallel_branches_execute_and_validate",
+        "tests/test_execution_limits.py::test_late_branch_result_cannot_satisfy_join",
+        "tests/browser/test_workflow_editor.py::test_every_node_form_round_trips"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "descriptor endpoint is not compared with validator/runtime node types; single on_error routing on branch failure not counted"
+      ]
+    },
+    "R4.16": {
+      "tests": [
+        "tests/test_execution_limits.py::test_validator_rejects_refs_not_available_on_every_path",
+        "tests/test_workflow_resume.py::test_answer_cannot_forge_input_beyond_the_schema",
+        "tests/test_workflow_restart.py::test_crash_after_answer_claim_resumes_automatically"
+      ],
+      "artifacts": [],
+      "gaps": [
+        "no sibling-branch-before-join or nested ref validator case; no mid-parallel kill/resume; answer text not shown unable to forge facts"
+      ]
+    },
+    "R5.01": {
+      "tests": [
+        "tests/test_mcp_policy_integration.py::test_shared_vectors_agree",
+        "tests/test_mcp_policy_integration.py::test_capabilities_label_guarantees",
+        "tests/test_m5_gate.py::test_precedence_blocks_then_allows"
+      ],
+      "artifacts": []
+    },
+    "R5.02": {
+      "tests": [
+        "tests/test_mcp_policy_integration.py::test_failed_or_unverifiable_prerequisite_grants_nothing",
+        "tests/test_gate_scope.py::test_failed_verification_never_authorizes_a_refund",
+        "tests/test_mcp_policy_integration.py::test_spec_rejects_bad_success_predicate"
+      ],
+      "artifacts": []
+    },
+    "R5.03": {
+      "tests": [
+        "tests/test_mcp_policy_integration.py::test_wrong_order_wrong_task_wrong_resource",
+        "tests/test_mcp_policy_integration.py::test_missing_resource_identity_blocks",
+        "tests/test_mcp_policy_integration.py::test_shared_vectors_agree",
+        "tests/test_mcp_policy_integration.py::test_new_handshake_revokes_unscoped_session_facts",
+        "tests/test_mcp_policy_integration.py::test_schema_binding_invalidates_old_facts",
+        "tests/test_mcp_policy_integration.py::test_rule_edit_invalidates_old_facts"
+      ],
+      "artifacts": [
+        "walkthrough:RU07"
+      ]
+    },
+    "R5.04": {
+      "tests": [
+        "tests/test_mcp_policy_integration.py::test_restart_with_file_backed_facts",
+        "tests/test_mcp_policy_integration.py::test_record_result_outcome_classes_and_receipts",
+        "tests/test_examples.py::test_mcp_gate_enforce_and_observe_land_on_their_runs"
+      ],
+      "artifacts": []
+    },
+    "R5.05": {
+      "tests": [
+        "tests/test_mcp_policy_integration.py::test_observe_forwards_exact_inventory",
+        "tests/test_gate_scope.py::test_observe_mode_forwards_the_full_tool_inventory",
+        "tests/test_examples.py::test_mcp_gate_enforce_and_observe_land_on_their_runs",
+        "tests/test_mcp_policy_integration.py::test_observe_records_would_block_and_would_withhold"
+      ],
+      "artifacts": [
+        "walkthrough:RU07"
+      ]
+    },
+    "R5.06": {
+      "tests": [
+        "tests/test_mcp_policy_integration.py::test_enforce_list_then_call_round_trip",
+        "tests/test_mcp_policy_integration.py::test_direct_call_without_listing_is_still_checked",
+        "tests/test_mcp_server.py::test_blocked_call_never_reaches_the_tool_server",
+        "tests/test_mcp_policy_integration.py::test_wrong_order_wrong_task_wrong_resource"
+      ],
+      "artifacts": []
+    },
+    "R5.07": {
+      "tests": [
+        "tests/test_mcp_policy_integration.py::test_shared_vectors_agree",
+        "tests/test_mcp_policy_integration.py::test_enforce_list_then_call_round_trip",
+        "tests/test_mcp_policy_integration.py::test_observe_forwards_exact_inventory",
+        "tests/test_mcp_policy_integration.py::test_failure_and_observe_vectors_agree"
+      ],
+      "artifacts": [
+        "verify:V33"
+      ]
+    },
+    "R6.01": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_capture_during_concurrent_ingest_is_consistent",
+        "tests/test_analytics_snapshots.py::test_one_run_snapshot_stays_one_run",
+        "tests/test_analytics_snapshots.py::test_scope_cursor_and_token_errors",
+        "tests/test_analytics_snapshots.py::test_compare_and_variant_views_are_frozen"
+      ],
+      "artifacts": [
+        "verify:V34"
+      ]
+    },
+    "R6.02": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_late_spans_evaluation_reassignment_and_pricing_do_not_move_a_snapshot",
+        "tests/test_analytics_snapshots.py::test_compare_and_variant_views_are_frozen"
+      ],
+      "artifacts": []
+    },
+    "R6.03": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_one_run_snapshot_stays_one_run",
+        "tests/test_analytics_snapshots.py::test_late_spans_evaluation_reassignment_and_pricing_do_not_move_a_snapshot"
+      ],
+      "artifacts": []
+    },
+    "R6.04": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_pages_are_stable_under_insert_and_delete",
+        "tests/test_analytics_snapshots.py::test_scope_cursor_and_token_errors",
+        "tests/test_analytics_snapshots.py::test_equal_sort_keys_page_by_run_id"
+      ],
+      "artifacts": []
+    },
+    "R6.05": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_old_snapshot_is_not_answered_with_current_data",
+        "tests/test_analytics_snapshots.py::test_scope_cursor_and_token_errors",
+        "tests/test_analytics_snapshots.py::test_expiry_deletion_pinning_and_capacity",
+        "tests/test_analytics_snapshots.py::test_snapshot_publication_is_all_or_nothing"
+      ],
+      "artifacts": []
+    },
+    "R6.06": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_exports_and_experiments_keep_snapshot_context",
+        "tests/browser/test_console_journeys.py::test_compare_populated_frozen_snapshot_and_refresh",
+        "tests/test_analytics_snapshots.py::test_late_spans_evaluation_reassignment_and_pricing_do_not_move_a_snapshot"
+      ],
+      "artifacts": [
+        "walkthrough:RU02"
+      ]
+    },
+    "R6.07": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_expiry_deletion_pinning_and_capacity",
+        "tests/test_analytics_snapshots.py::test_snapshot_copies_no_content_bodies",
+        "tests/test_analytics_snapshots.py::test_retention_and_deletion_apply_through_snapshot_drilldowns"
+      ],
+      "artifacts": [
+        "doc:docs/contracts.md"
+      ]
+    },
+    "R6.08": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_exports_and_experiments_keep_snapshot_context",
+        "tests/test_evidence_staleness.py::test_experiment_gate_requires_verified_visible_answers",
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback"
+      ],
+      "artifacts": [
+        "verify:V15"
+      ]
+    },
+    "R6.09": {
+      "tests": [
+        "tests/test_evidence_staleness.py::test_restart_pauses_activation_backed_by_stale_evidence",
+        "tests/test_evidence_staleness.py::test_current_evidence_survives_restart",
+        "tests/test_evidence_staleness.py::test_pause_keeps_existing_task_pins_and_history"
+      ],
+      "artifacts": [
+        "migration:stale_activation_paused_for_review",
+        "migration:old_activation_cannot_requalify",
+        "migration:old_evidence_explained_in_browser",
+        "migration:counts_preserved"
+      ]
+    },
+    "R6.10": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_capture_during_concurrent_ingest_is_consistent",
+        "tests/test_analytics_snapshots.py::test_snapshot_survives_restart",
+        "tests/test_evidence_staleness.py::test_restart_pauses_activation_backed_by_stale_evidence",
+        "tests/test_analytics_snapshots.py::test_compare_and_variant_views_are_frozen",
+        "tests/test_analytics_snapshots.py::test_late_spans_evaluation_reassignment_and_pricing_do_not_move_a_snapshot"
+      ],
+      "artifacts": []
+    },
+    "R7.01": {
+      "tests": [
+        "tests/test_platform_framework_adapters.py::test_golden_rows_through_the_real_intake"
+      ],
+      "artifacts": [
+        "verify:V35",
+        "walkthrough:RU10"
+      ]
+    },
+    "R7.02": {
+      "tests": [
+        "tests/test_platform_framework_adapters.py::test_explicit_identity_wins",
+        "tests/test_platform_framework_adapters.py::test_two_langchain_dialects_agree",
+        "tests/test_frameworks.py::test_pydantic_ai_fixture_parses_completely",
+        "tests/test_frameworks.py::test_two_conventions_agree_on_the_same_run",
+        "tests/test_platform_framework_adapters.py::test_golden_rows_through_the_real_intake",
+        "tests/test_platform_framework_adapters.py::test_hierarchy_links_and_errors_survive"
+      ],
+      "artifacts": []
+    },
+    "R7.03": {
+      "tests": [
+        "tests/test_platform_framework_adapters.py::test_sensitive_vendor_content_never_persists",
+        "tests/test_platform_framework_adapters.py::test_messages_profile_keeps_messages_but_not_vendor_output"
+      ],
+      "artifacts": []
+    },
+    "R7.04": {
+      "tests": [
+        "tests/test_platform_framework_adapters.py::test_protobuf_matches_json",
+        "tests/test_platform_framework_adapters.py::test_split_reordered_and_duplicate_batches",
+        "tests/test_platform_framework_adapters.py::test_full_profile_positive_control"
+      ],
+      "artifacts": [
+        "doc:docs/contracts.md"
+      ]
+    },
+    "R7.05": {
+      "tests": [
+        "tests/test_platform_search.py::test_lexical_backend_is_labelled_lexical_and_is_lexical",
+        "tests/test_platform_search.py::test_semantic_retrieval_through_the_real_query_path",
+        "tests/test_platform_search.py::test_nothing_is_indexed_or_embedded_without_an_explicit_action",
+        "tests/test_platform_search.py::test_existing_openai_adapter_contract_with_injected_client"
+      ],
+      "artifacts": [
+        "verify:V36",
+        "walkthrough:RU10"
+      ]
+    },
+    "R7.06": {
+      "tests": [
+        "tests/test_platform_search.py::test_nothing_is_indexed_or_embedded_without_an_explicit_action",
+        "tests/test_platform_search.py::test_budget_stops_before_dispatch_and_publishes_nothing",
+        "tests/test_platform_search.py::test_cancellation_publishes_nothing",
+        "tests/test_platform_search.py::test_restart_keeps_published_and_discards_interrupted",
+        "tests/test_platform_search.py::test_semantic_unavailable_without_configuration",
+        "tests/test_platform_search.py::test_build_job_reports_progress"
+      ],
+      "artifacts": []
+    },
+    "R7.07": {
+      "tests": [
+        "tests/test_platform_search.py::test_dimension_mismatch_and_invalid_vectors",
+        "tests/test_platform_search.py::test_changed_and_deleted_content_leave_the_index",
+        "tests/test_platform_search.py::test_restart_keeps_published_and_discards_interrupted",
+        "tests/test_platform_search.py::test_semantic_retrieval_through_the_real_query_path",
+        "tests/test_platform_search.py::test_cancellation_publishes_nothing"
+      ],
+      "artifacts": []
+    },
+    "R7.08": {
+      "tests": [
+        "tests/test_platform_search.py::test_filters_apply_before_ranking",
+        "tests/test_platform_search.py::test_semantic_retrieval_through_the_real_query_path"
+      ],
+      "artifacts": [
+        "walkthrough:RU10"
+      ]
+    },
+    "R7.09": {
+      "tests": [
+        "tests/test_platform_search.py::test_changed_and_deleted_content_leave_the_index",
+        "tests/test_platform_search.py::test_retention_is_enforced_on_derived_documents"
+      ],
+      "artifacts": []
+    },
+    "R7.10": {
+      "tests": [
+        "tests/test_platform_search.py::test_semantic_retrieval_through_the_real_query_path",
+        "tests/test_platform_search.py::test_existing_openai_adapter_contract_with_injected_client",
+        "tests/test_platform_search.py::test_filters_apply_before_ranking",
+        "tests/test_platform_search.py::test_nothing_is_indexed_or_embedded_without_an_explicit_action",
+        "tests/test_platform_search.py::test_lexical_backend_is_labelled_lexical_and_is_lexical"
+      ],
+      "artifacts": [
+        "doc:docs/contracts.md"
+      ]
+    },
+    "R8.01": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_yaml_sync_invalid_yaml_unknown_fields_and_conflict",
+        "tests/browser/test_workflow_editor.py::test_every_node_form_round_trips",
+        "tests/browser/test_workflow_editor.py::test_capabilities_drive_forms_settings_graph_and_start"
+      ],
+      "artifacts": []
+    },
+    "R8.02": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_author_bind_condition_zero_retry_save_reload_execute",
+        "tests/browser/test_workflow_editor.py::test_every_node_form_round_trips",
+        "tests/browser/test_workflow_editor.py::test_capabilities_drive_forms_settings_graph_and_start"
+      ],
+      "artifacts": [
+        "shot:editor-capabilities.png"
+      ]
+    },
+    "R8.03": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_every_node_form_round_trips",
+        "tests/browser/test_workflow_editor.py::test_author_bind_condition_zero_retry_save_reload_execute",
+        "tests/browser/test_workflow_editor.py::test_capabilities_drive_forms_settings_graph_and_start"
+      ],
+      "artifacts": []
+    },
+    "R8.04": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_every_node_form_round_trips",
+        "tests/browser/test_workflow_editor.py::test_capabilities_drive_forms_settings_graph_and_start"
+      ],
+      "artifacts": []
+    },
+    "R8.05": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_every_node_form_round_trips",
+        "tests/browser/test_workflow_editor.py::test_capabilities_drive_forms_settings_graph_and_start"
+      ],
+      "artifacts": []
+    },
+    "R8.06": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_rename_delete_references_and_keyboard",
+        "tests/test_execution_limits.py::test_validator_rejects_refs_not_available_on_every_path",
+        "tests/browser/test_workflow_editor.py::test_capabilities_drive_forms_settings_graph_and_start"
+      ],
+      "artifacts": []
+    },
+    "R8.07": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_yaml_sync_invalid_yaml_unknown_fields_and_conflict"
+      ],
+      "artifacts": []
+    },
+    "R8.08": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_populated_frozen_snapshot_and_refresh"
+      ],
+      "artifacts": [
+        "walkthrough:RU01",
+        "walkthrough:RU02"
+      ]
+    },
+    "R8.09": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback"
+      ],
+      "artifacts": []
+    },
+    "R8.10": {
+      "tests": [
+        "tests/browser/test_large_graph.py::test_large_graph_collapse_expand_search_reveal_table_and_export",
+        "tests/browser/test_large_graph.py::test_expanding_at_the_limit_opens_members_instead_of_exceeding_it"
+      ],
+      "artifacts": [
+        "perf:large_graph_collapsed_bounded",
+        "shot:large-graph-collapsed.png"
+      ]
+    },
+    "R8.11": {
+      "tests": [
+        "tests/browser/test_large_graph.py::test_large_graph_collapse_expand_search_reveal_table_and_export"
+      ],
+      "artifacts": []
+    },
+    "R8.12": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback",
+        "tests/browser/test_console_journeys.py::test_policies_and_connections_show_integration_capabilities",
+        "tests/browser/test_console_journeys.py::test_network_failure_then_retry_reuses_the_same_key",
+        "tests/browser/test_receipts_ui.py::test_retry_timeout_and_fallback_receipts_are_visible",
+        "tests/browser/test_receipts_ui.py::test_uncertain_refund_and_visible_answer_coverage",
+        "tests/browser/test_receipts_ui.py::test_pending_message_lost_response_and_double_submit_execute_once"
+      ],
+      "artifacts": [
+        "walkthrough:RU05",
+        "walkthrough:RU10"
+      ]
+    },
+    "R8.13": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_populated_frozen_snapshot_and_refresh",
+        "tests/browser/test_console_journeys.py::test_compare_empty_old_route_and_error_are_not_populated"
+      ],
+      "artifacts": []
+    },
+    "R8.14": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_author_bind_condition_zero_retry_save_reload_execute",
+        "tests/browser/test_workflow_editor.py::test_every_node_form_round_trips",
+        "tests/browser/test_workflow_editor.py::test_yaml_sync_invalid_yaml_unknown_fields_and_conflict"
+      ],
+      "artifacts": []
+    },
+    "R8.15": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback"
+      ],
+      "artifacts": []
+    },
+    "R8.16": {
+      "tests": [
+        "tests/browser/test_console_browser.py::test_every_screen_renders_cleanly",
+        "tests/browser/test_workflow_editor.py::test_editor_phone_layout",
+        "tests/browser/test_console_journeys.py::test_network_failure_then_retry_reuses_the_same_key",
+        "tests/browser/test_workflow_editor.py::test_rename_delete_references_and_keyboard"
+      ],
+      "artifacts": [
+        "walkthrough:CRAWL",
+        "walkthrough:U19",
+        "shot:U19.png",
+        "shot:compare-frozen-dark-desktop.png",
+        "walkthrough:EDGE"
+      ]
+    },
+    "R9.01": {
+      "tests": [
+        "tests/test_migrate.py::test_newer_catalog_schema_is_refused_with_a_diagnostic"
+      ],
+      "artifacts": [
+        "doc:docs/contracts.md",
+        "doc:docs/operations.md",
+        "migration:schema_upgraded",
+        "migration:migrated_schema_matches_fresh"
+      ]
+    },
+    "R9.02": {
+      "tests": [
+        "tests/test_migrate.py::test_opening_an_older_workspace_backs_it_up_before_upgrading"
+      ],
+      "artifacts": [
+        "migration",
+        "migration:serve_backs_up_before_upgrading"
+      ]
+    },
+    "R9.03": {
+      "tests": [
+        "tests/test_release_evidence.py::test_suite_artifact_rejects_skips_and_unclean_environments",
+        "tests/test_release_evidence.py::test_suite_capture_records_counts_warnings_and_environment"
+      ],
+      "artifacts": [
+        "suite"
+      ]
+    },
+    "R9.04": {
+      "tests": [],
+      "artifacts": [
+        "wheel",
+        "wheel:packaged_assets_fixtures_examples"
+      ]
+    },
+    "R9.05": {
+      "tests": [
+        "tests/test_acceptance.py::test_acceptance_journey_passes",
+        "tests/test_acceptance.py::test_faulty_behaviour_and_omitted_restart_fail_verification",
+        "tests/test_acceptance.py::test_cli_without_restart_exits_nonzero"
+      ],
+      "artifacts": [
+        "verify"
+      ]
+    },
+    "R9.06": {
+      "tests": [
+        "tests/test_acceptance.py::test_faulty_behaviour_and_omitted_restart_fail_verification",
+        "tests/test_release_evidence.py::test_skipped_failed_or_absent_tests_are_not_passes",
+        "tests/test_release_evidence.py::test_required_ids_come_from_the_checklists_not_checkboxes",
+        "tests/test_release_evidence.py::test_stale_source_manifest_is_rejected"
+      ],
+      "artifacts": []
+    },
+    "R9.07": {
+      "tests": [],
+      "artifacts": [
+        "perf",
+        "perf:ingest_scale",
+        "perf:supported_limits_recorded"
+      ]
+    },
+    "R9.08": {
+      "tests": [
+        "tests/browser/test_receipts_ui.py::test_pending_message_lost_response_and_double_submit_execute_once",
+        "tests/browser/test_receipts_ui.py::test_retry_timeout_and_fallback_receipts_are_visible",
+        "tests/browser/test_workflow_editor.py::test_capabilities_drive_forms_settings_graph_and_start",
+        "tests/browser/test_large_graph.py::test_large_graph_collapse_expand_search_reveal_table_and_export"
+      ],
+      "artifacts": [
+        "walkthrough",
+        "verify",
+        "walkthrough:RU01",
+        "walkthrough:RU02",
+        "walkthrough:RU03",
+        "walkthrough:RU05",
+        "walkthrough:RU07",
+        "walkthrough:RU10",
+        "migration:old_task_pages_explain_legacy_state"
+      ]
+    },
+    "R9.09": {
+      "tests": [
+        "tests/test_release_evidence.py::test_complete_current_evidence_passes",
+        "tests/test_release_evidence.py::test_real_map_covers_every_required_id_with_real_tests"
+      ],
+      "artifacts": [
+        "doc:docs/REPAIR-REPORT.md"
+      ]
+    },
+    "R9.10": {
+      "tests": [
+        "tests/test_release_evidence.py::test_repair_report_carries_the_required_sections"
+      ],
+      "artifacts": [
+        "doc:docs/REPAIR-REPORT.md"
+      ]
+    },
+    "R9.11": {
+      "tests": [
+        "tests/test_release_evidence.py::test_suite_artifact_rejects_skips_and_unclean_environments"
+      ],
+      "artifacts": [
+        "doc:constraints-acceptance.txt",
+        "suite",
+        "wheel:install_wheel_with_web_extra"
+      ]
+    },
+    "R9.12": {
+      "tests": [
+        "tests/test_release_evidence.py::test_missing_required_row_is_rejected",
+        "tests/test_release_evidence.py::test_stale_source_manifest_is_rejected",
+        "tests/test_acceptance.py::test_acceptance_journey_passes"
+      ],
+      "artifacts": [
+        "doc:docs/operations.md"
+      ]
+    },
+    "R9.13": {
+      "tests": [
+        "tests/test_release_evidence.py::test_verify_reset_keeps_evidence_and_refuses_user_workspaces",
+        "tests/test_release_evidence.py::test_artifact_written_for_another_destination_is_rejected"
+      ],
+      "artifacts": [
+        "walkthrough",
+        "perf",
+        "migration",
+        "doc:docs/operations.md"
+      ]
+    },
+    "F01": {
+      "tests": [
+        "tests/test_variant_identity.py::test_serial_order_distinguishes_execution_variant",
+        "tests/test_variant_identity.py::test_repeated_label_collision",
+        "tests/test_repair_fixtures.py::test_otlp_repair_fixtures_have_distinct_exact_identity"
+      ],
+      "artifacts": [
+        "walkthrough:RU01"
+      ]
+    },
+    "F02": {
+      "tests": [
+        "tests/test_visible_answer_evaluation.py::test_fabricated_visible_text_does_not_pass",
+        "tests/test_visible_answer_evaluation.py::test_fabricated_structured_claims_fail"
+      ],
+      "artifacts": [
+        "verify:V31",
+        "walkthrough:RU03"
+      ]
+    },
+    "F03": {
+      "tests": [
+        "tests/test_gate_scope.py::test_failed_verification_never_authorizes_a_refund",
+        "tests/test_mcp_policy_integration.py::test_wrong_order_wrong_task_wrong_resource",
+        "tests/test_mcp_policy_integration.py::test_failed_or_unverifiable_prerequisite_grants_nothing"
+      ],
+      "artifacts": [
+        "walkthrough:RU07"
+      ]
+    },
+    "F04": {
+      "tests": [
+        "tests/test_atomic_operations.py::test_concurrent_same_key_executes_once",
+        "tests/test_atomic_operations.py::test_separate_processes_reserve_once",
+        "tests/test_atomic_operations.py::test_replay_after_completion_returns_original",
+        "tests/test_atomic_operations.py::test_stale_claim_cannot_complete",
+        "tests/test_atomic_operations.py::test_concurrent_same_key_refund_writes_once"
+      ],
+      "artifacts": [
+        "verify:V30"
+      ]
+    },
+    "F05": {
+      "tests": [
+        "tests/test_execution_limits.py::test_explicit_zero_retry_means_one_attempt",
+        "tests/test_execution_limits.py::test_tool_timeout_bounds_the_call",
+        "tests/test_execution_limits.py::test_injected_clock_deadline_is_exact",
+        "tests/test_execution_limits.py::test_exhausted_deadline_does_not_authorize_fallback",
+        "tests/test_execution_limits.py::test_late_branch_result_cannot_satisfy_join",
+        "tests/test_execution_limits.py::test_provider_timeout_is_bounded_by_remaining_deadline"
+      ],
+      "artifacts": [
+        "verify:V32"
+      ]
+    },
+    "F06": {
+      "tests": [
+        "tests/test_workflow_resume.py::test_clarification_resumes_and_reuses_saved_output",
+        "tests/test_workflow_restart.py::test_restart_while_waiting_then_answer_resumes"
+      ],
+      "artifacts": [
+        "verify:V29",
+        "walkthrough:RU05"
+      ]
+    },
+    "F07": {
+      "tests": [
+        "tests/test_condition_filters.py::test_budget_known_true_matches_the_recorded_run",
+        "tests/test_condition_filters.py::test_locale_string_matches",
+        "tests/test_condition_filters.py::test_unknown_negation_and_intersections"
+      ],
+      "artifacts": [
+        "walkthrough:RU02"
+      ]
+    },
+    "F08": {
+      "tests": [
+        "tests/test_analytics_snapshots.py::test_one_run_snapshot_stays_one_run",
+        "tests/test_analytics_snapshots.py::test_old_snapshot_is_not_answered_with_current_data",
+        "tests/test_analytics_snapshots.py::test_late_spans_evaluation_reassignment_and_pricing_do_not_move_a_snapshot",
+        "tests/test_analytics_snapshots.py::test_pages_are_stable_under_insert_and_delete"
+      ],
+      "artifacts": [
+        "verify:V34"
+      ]
+    },
+    "F09": {
+      "tests": [
+        "tests/test_gate_scope.py::test_observe_mode_forwards_the_full_tool_inventory",
+        "tests/test_mcp_policy_integration.py::test_observe_forwards_exact_inventory",
+        "tests/test_mcp_policy_integration.py::test_observe_records_would_block_and_would_withhold"
+      ],
+      "artifacts": [
+        "verify:V33"
+      ]
+    },
+    "F10": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_every_node_form_round_trips",
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback"
+      ],
+      "artifacts": []
+    },
+    "F11": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_empty_old_route_and_error_are_not_populated",
+        "tests/browser/test_console_journeys.py::test_compare_populated_frozen_snapshot_and_refresh"
+      ],
+      "artifacts": []
+    },
+    "U01": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U01"
+      ]
+    },
+    "U02": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U02"
+      ]
+    },
+    "U03": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U03"
+      ]
+    },
+    "U04": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U04"
+      ]
+    },
+    "U05": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U05"
+      ]
+    },
+    "U06": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U06"
+      ]
+    },
+    "U07": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U07",
+        "verify:V06"
+      ]
+    },
+    "U08": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U08"
+      ]
+    },
+    "U09": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U09"
+      ]
+    },
+    "U10": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U10"
+      ]
+    },
+    "U11": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U11"
+      ]
+    },
+    "U12": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U12"
+      ]
+    },
+    "U13": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U13"
+      ]
+    },
+    "U14": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_policies_and_connections_show_integration_capabilities"
+      ],
+      "artifacts": [
+        "walkthrough:U14"
+      ]
+    },
+    "U15": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U15"
+      ]
+    },
+    "U16": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U16",
+        "verify:V28"
+      ]
+    },
+    "U17": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U17"
+      ]
+    },
+    "U18": {
+      "tests": [
+        "tests/test_examples.py::test_mcp_gate_enforce_and_observe_land_on_their_runs"
+      ],
+      "artifacts": [
+        "walkthrough:U18"
+      ]
+    },
+    "U19": {
+      "tests": [],
+      "artifacts": [
+        "walkthrough:U19",
+        "walkthrough:CRAWL",
+        "shot:U19.png"
+      ]
+    },
+    "U20": {
+      "tests": [
+        "tests/test_acceptance.py::test_acceptance_journey_passes"
+      ],
+      "artifacts": [
+        "verify",
+        "wheel:installed_verify_passes_with_restart"
+      ]
+    },
+    "RU01": {
+      "tests": [
+        "tests/test_repair_fixtures.py::test_otlp_repair_fixtures_have_distinct_exact_identity",
+        "tests/test_variant_identity.py::test_serial_order_distinguishes_execution_variant"
+      ],
+      "artifacts": [
+        "walkthrough:RU01"
+      ]
+    },
+    "RU02": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_compare_populated_frozen_snapshot_and_refresh",
+        "tests/test_condition_filters.py::test_unknown_negation_and_intersections"
+      ],
+      "artifacts": [
+        "walkthrough:RU02"
+      ]
+    },
+    "RU03": {
+      "tests": [
+        "tests/test_evidence_staleness.py::test_experiment_gate_requires_verified_visible_answers",
+        "tests/browser/test_receipts_ui.py::test_fabricated_visible_answer_fails_evaluation_and_blocks_activation"
+      ],
+      "artifacts": [
+        "walkthrough:RU03",
+        "verify:V31"
+      ]
+    },
+    "RU04": {
+      "tests": [
+        "tests/browser/test_console_journeys.py::test_network_failure_then_retry_reuses_the_same_key",
+        "tests/test_atomic_operations.py::test_concurrent_same_key_executes_once",
+        "tests/test_operations_api.py::test_slow_message_returns_202_and_polls_to_completion",
+        "tests/browser/test_receipts_ui.py::test_pending_message_lost_response_and_double_submit_execute_once"
+      ],
+      "artifacts": [
+        "verify:V30"
+      ]
+    },
+    "RU05": {
+      "tests": [
+        "tests/test_workflow_restart.py::test_crash_during_read_resumes_without_repeating_completed_work",
+        "tests/browser/test_receipts_ui.py::test_tool_before_clarification_runs_once_across_restart"
+      ],
+      "artifacts": [
+        "walkthrough:RU05",
+        "verify:V29"
+      ]
+    },
+    "RU06": {
+      "tests": [
+        "tests/test_execution_limits.py::test_explicit_zero_retry_means_one_attempt",
+        "tests/test_execution_limits.py::test_process_isolated_tool_is_terminated_on_timeout",
+        "tests/browser/test_workflow_editor.py::test_author_bind_condition_zero_retry_save_reload_execute",
+        "tests/browser/test_receipts_ui.py::test_retry_timeout_and_fallback_receipts_are_visible"
+      ],
+      "artifacts": [
+        "verify:V32"
+      ]
+    },
+    "RU07": {
+      "tests": [
+        "tests/test_gate_scope.py::test_failed_verification_never_authorizes_a_refund",
+        "tests/test_gate_scope.py::test_observe_mode_forwards_the_full_tool_inventory",
+        "tests/browser/test_receipts_ui.py::test_mcp_observe_keeps_every_tool_and_shows_would_block"
+      ],
+      "artifacts": [
+        "walkthrough:RU07",
+        "verify:V33"
+      ]
+    },
+    "RU08": {
+      "tests": [
+        "tests/browser/test_workflow_editor.py::test_author_bind_condition_zero_retry_save_reload_execute",
+        "tests/browser/test_console_journeys.py::test_compare_draft_evaluate_activate_clarify_resume_fallback_rollback",
+        "tests/browser/test_workflow_editor.py::test_capabilities_drive_forms_settings_graph_and_start"
+      ],
+      "artifacts": []
+    },
+    "RU09": {
+      "tests": [
+        "tests/browser/test_large_graph.py::test_large_graph_collapse_expand_search_reveal_table_and_export",
+        "tests/browser/test_large_graph.py::test_expanding_at_the_limit_opens_members_instead_of_exceeding_it"
+      ],
+      "artifacts": [
+        "perf:large_graph_collapsed_bounded"
+      ]
+    },
+    "RU10": {
+      "tests": [
+        "tests/test_platform_framework_adapters.py::test_golden_rows_through_the_real_intake",
+        "tests/test_platform_search.py::test_lexical_backend_is_labelled_lexical_and_is_lexical"
+      ],
+      "artifacts": [
+        "walkthrough:RU10",
+        "verify:V35",
+        "verify:V36"
+      ]
+    },
+    "RU11": {
+      "tests": [],
+      "artifacts": [
+        "migration:old_evidence_explained_in_browser",
+        "migration:old_variant_link_explains_split",
+        "migration:old_evaluation_inspectable_without_visible_coverage",
+        "migration:old_activation_cannot_requalify",
+        "migration:references_preserved",
+        "migration:old_task_pages_explain_legacy_state",
+        "shot:old-task-checkpoint.png"
+      ]
+    }
+  }
+}

@@ -190,7 +190,7 @@ def test_mixed_schema_parts_still_read(tmp_path):
     import pyarrow as pa
     import pyarrow.parquet as pq
     from aelio.events import Event
-    from aelio.store import COLUMNS, append_parquet, read_parquet, write_parquet
+    from aelio.store import COLUMNS, read_parquet, write_parquet
 
     store = str(tmp_path / "mixed")
     os.makedirs(store, exist_ok=True)

@@ -85,6 +85,16 @@ def load_spec(text: str) -> list[Rule]:
             raise SpecError(f"{where}: cannot parse value assertion {p['assert']!r}")
         if rtype == "freshness":
             p["max_age"] = _parse_age(p["max_age"])
+        if rtype == "precedence":
+            from .policycore import validate_predicate
+            if "resource" in p and (not isinstance(p["resource"], str) or not p["resource"]):
+                raise SpecError(f"{where}: `resource` names the tool argument that scopes it")
+            if "success" in p:
+                bad = validate_predicate(p["success"])
+                if bad or callable(p["success"]):
+                    raise SpecError(f"{where}: success predicate: {'; '.join(bad)}")
+            if "max_age" in p:
+                p["max_age_s"] = _parse_age(p.pop("max_age"))
         if rtype == "cost" and not ({"per_case_tokens", "max_tool_repeats"} & set(p)):
             raise SpecError(f"{where}: cost rule needs per_case_tokens or max_tool_repeats")
         rules.append(Rule(rid, rtype, p))

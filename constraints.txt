@@ -1,0 +1,14 @@
+# Versions the release was verified with (Python 3.10, Linux x86_64).
+#   python -m pip install -e '.[web,test]' -c constraints.txt
+fastapi==0.116.1
+starlette==0.47.3
+uvicorn==0.52.4
+pydantic==2.13.5
+pyarrow==21.0.0
+python-multipart==0.0.29
+httpx==0.28.1
+opentelemetry-proto==1.44.0
+protobuf==5.29.6
+pyyaml==6.0.3
+pytest==9.0.3
+playwright==1.49.1

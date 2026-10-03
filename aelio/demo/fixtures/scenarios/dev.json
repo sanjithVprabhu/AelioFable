@@ -1,0 +1,229 @@
+{
+ "content_hash": "40df5de91cddff2b",
+ "dataset_id": "recommendations",
+ "scenarios": [
+  {
+   "customer_id": "cust_ada",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "D01-R01",
+   "split": "development",
+   "template": "dev_headphones_explicit",
+   "turns": [
+    "Recommend noise cancelling headphones under $200"
+   ],
+   "type": "R01"
+  },
+  {
+   "customer_id": "cust_ada",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "D02-R01",
+   "split": "development",
+   "template": "dev_headphones_explicit",
+   "turns": [
+    "Recommend wireless headphones under $120"
+   ],
+   "type": "R01"
+  },
+  {
+   "customer_id": "cust_bo",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "D03-R01",
+   "split": "development",
+   "template": "dev_laptops_explicit",
+   "turns": [
+    "Suggest a lightweight laptop under 1200 dollars"
+   ],
+   "type": "R01"
+  },
+  {
+   "customer_id": "cust_bo",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "D04-R01",
+   "split": "development",
+   "template": "dev_laptops_explicit",
+   "turns": [
+    "I need a laptop with oled, budget of 1600"
+   ],
+   "type": "R01"
+  },
+  {
+   "customer_id": "cust_ada",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "D05-R02",
+   "split": "development",
+   "template": "dev_headphones_explicit",
+   "turns": [
+    "Looking for headphones under $400"
+   ],
+   "type": "R02"
+  },
+  {
+   "customer_id": "cust_ada",
+   "expected": {
+    "eligible_at_first_entry": false,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 2
+   },
+   "faults": {},
+   "scenario_id": "D06-R04",
+   "split": "development",
+   "template": "dev_headphones_clarify",
+   "turns": [
+    "I'm looking for headphones",
+    "about 150 dollars"
+   ],
+   "type": "R04"
+  },
+  {
+   "customer_id": "cust_bo",
+   "expected": {
+    "eligible_at_first_entry": false,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 2
+   },
+   "faults": {},
+   "scenario_id": "D07-R04",
+   "split": "development",
+   "template": "dev_laptops_clarify",
+   "turns": [
+    "Can you suggest something under $900?",
+    "a laptop please"
+   ],
+   "type": "R04"
+  },
+  {
+   "customer_id": "cust_ada",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "D08-R05",
+   "split": "development",
+   "template": "dev_headphones_nomatch",
+   "turns": [
+    "Recommend headphones under $50"
+   ],
+   "type": "R05"
+  },
+  {
+   "customer_id": "cust_bo",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "D09-R05",
+   "split": "development",
+   "template": "dev_laptops_nomatch",
+   "turns": [
+    "Suggest a laptop with gpu under 700 dollars"
+   ],
+   "type": "R05"
+  },
+  {
+   "customer_id": "cust_ada",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {
+    "search_transient": 1
+   },
+   "scenario_id": "D10-R07",
+   "split": "development",
+   "template": "dev_headphones_transient",
+   "turns": [
+    "Recommend wireless headphones under $250"
+   ],
+   "type": "R07"
+  },
+  {
+   "customer_id": "cust_eli",
+   "expected": {
+    "eligible_at_first_entry": false,
+    "fallback": false,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {},
+   "scenario_id": "D11-R12",
+   "split": "development",
+   "template": "dev_headphones_noprefs",
+   "turns": [
+    "Recommend headphones under $200"
+   ],
+   "type": "R12"
+  },
+  {
+   "customer_id": "cust_bo",
+   "expected": {
+    "eligible_at_first_entry": true,
+    "fallback": true,
+    "final_outcome": "pass",
+    "runs": 1
+   },
+   "faults": {
+    "schema_change": 1
+   },
+   "scenario_id": "D12-R12",
+   "split": "development",
+   "template": "dev_laptops_schema",
+   "turns": [
+    "Suggest a laptop under $1500"
+   ],
+   "type": "R12"
+  }
+ ],
+ "split": "development",
+ "templates": [
+  "dev_headphones_clarify",
+  "dev_headphones_explicit",
+  "dev_headphones_nomatch",
+  "dev_headphones_noprefs",
+  "dev_headphones_transient",
+  "dev_laptops_clarify",
+  "dev_laptops_explicit",
+  "dev_laptops_nomatch",
+  "dev_laptops_schema"
+ ],
+ "version": 1
+}

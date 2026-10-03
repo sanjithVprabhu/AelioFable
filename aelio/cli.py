@@ -518,6 +518,9 @@ def main(argv: list[str] | None = None) -> int:
     rv.add_argument("--actor", default=os.environ.get("USER", "you"))
     rv.set_defaults(fn=_cmd_revert)
 
+    from .cli_app import register
+    register(sub)
+
     args = p.parse_args(argv)
     # Before anything reads the environment: a .env beside the project is how
     # most people keep a key off their shell history.

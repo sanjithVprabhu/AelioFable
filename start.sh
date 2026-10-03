@@ -2,13 +2,13 @@
 #
 # Aelio — one command from a clean checkout to a console in your browser.
 #
-#   ./start.sh                 the shop-support demo, 120 sessions
-#   ./start.sh 500             the same demo, more sessions
-#   ./start.sh ./my-traces     your own folder of OTLP JSON exports
+#   ./start.sh                 the Aelio console with the no-key demo agent
+#                              (aelio serve --workspace ./out/workspace --demo)
+#   ./start.sh --legacy        the original static shop-support report (120 sessions)
+#   ./start.sh --legacy 500    the same report, more sessions
+#   ./start.sh --legacy ./my-traces   a static report for your own OTLP JSON folder
 #
-# The demo runs a support agent with two planted bugs — an "urgent" fast path
-# that refunds before verifying eligibility, and an uncapped knowledge-base
-# retry — first unobserved, then behind the gate. Aelio is told about neither.
+# A session count or a trace folder on its own also selects --legacy.
 
 set -euo pipefail
 
@@ -23,6 +23,9 @@ SESSIONS=120
 TRACES=""
 FRESH=0
 OPEN=1
+LEGACY=0
+WORKSPACE="./out/workspace"
+PORT=8787
 
 die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 say() { printf '\033[2m·\033[0m %s\n' "$*"; }
@@ -31,22 +34,27 @@ usage() {
   cat <<'USAGE'
 Aelio — one command from a clean checkout to a console in your browser.
 
-  ./start.sh                 the shop-support demo, 120 sessions
-  ./start.sh 500             the same demo, more sessions
-  ./start.sh ./my-traces     your own folder of OTLP JSON exports
+  ./start.sh                        the Aelio console + deterministic demo agent
+  ./start.sh --legacy               the original static shop-support report
+  ./start.sh --legacy 500           the same report, more sessions
+  ./start.sh --legacy ./my-traces   a static report for your own OTLP JSON folder
 
-Options:
+Console options (default mode):
+  --workspace DIR  workspace to serve (default ./out/workspace; created if missing,
+                   never reset — demo data is only added when missing)
+  --port N         port (default 8787)
+  --no-open        do not open a browser
+  --fresh          reinstall the package
+
+Legacy options (--legacy):
   --spec FILE    constraints YAML to check the log against
                  (default: demo/shop-constraints.yaml)
-  --out FILE     where to write the console
+  --out FILE     where to write the static console
   --fresh        regenerate the demo traces and reinstall the package
-  --no-open      write the console but do not open a browser
-  -h, --help     this
 
-The demo runs a support agent with two planted bugs — an "urgent" fast path
-that refunds before verifying eligibility, and an uncapped knowledge-base
-retry — first unobserved, then behind the gate. Aelio is told about neither;
-it finds both and prices them.
+The default mode needs no API key and makes no paid calls: the demo agent runs a
+fixture model against a sandbox shop. The legacy demo drives a pydantic-ai agent
+with two planted bugs and writes static HTML reports.
 USAGE
   exit 0
 }
@@ -57,14 +65,17 @@ while [ $# -gt 0 ]; do
     -h|--help)  usage ;;
     --fresh)    FRESH=1; shift ;;
     --no-open)  OPEN=0; shift ;;
+    --legacy)   LEGACY=1; shift ;;
+    --workspace) WORKSPACE="${2:-}"; [ -n "$WORKSPACE" ] || die "--workspace needs a dir"; shift 2 ;;
+    --port)     PORT="${2:-}"; printf '%s' "$PORT" | grep -qE '^[0-9]+$' || die "--port needs a number"; shift 2 ;;
     --spec)     SPEC="${2:-}"; [ -n "$SPEC" ] || die "--spec needs a file"; shift 2 ;;
     --out)      OUT="${2:-}";  [ -n "$OUT" ]  || die "--out needs a file";  shift 2 ;;
     -*)         die "unknown option $1 (try --help)" ;;
     *)
       # One positional, two meanings: a session count for the demo, or a
       # folder of your own traces. They cannot be confused for each other.
-      if [ -d "$1" ]; then TRACES="$1"
-      elif printf '%s' "$1" | grep -qE '^[0-9]+$'; then SESSIONS="$1"
+      if [ -d "$1" ]; then TRACES="$1"; LEGACY=1
+      elif printf '%s' "$1" | grep -qE '^[0-9]+$'; then SESSIONS="$1"; LEGACY=1
       else die "'$1' is neither a directory nor a session count"
       fi
       shift ;;
@@ -99,6 +110,36 @@ else
   BIN="$VENV/bin"
 fi
 [ -x "$BIN/python" ] || die "no interpreter at $BIN/python"
+
+# ------------------------------------------------------- default: console
+
+if [ "$LEGACY" = 0 ]; then
+  need_install=0
+  [ -x "$BIN/aelio" ] || need_install=1
+  "$BIN/python" -c "import fastapi, uvicorn, pyarrow, multipart, httpx" >/dev/null 2>&1 || need_install=1
+  if [ "$need_install" = 1 ] || [ "$FRESH" = 1 ]; then
+    say "installing aelio with the console extra (no provider SDKs, no API key)"
+    "$BIN/python" -m pip install --quiet --upgrade pip >/dev/null 2>&1 || true
+    "$BIN/python" -m pip install --quiet -e ".[web]" -c constraints.txt || die "install failed"
+  fi
+  "$BIN/aelio" doctor --workspace "$WORKSPACE" --port "$PORT" >/dev/null || {
+    "$BIN/aelio" doctor --workspace "$WORKSPACE" --port "$PORT"; die "doctor found a problem"; }
+  URL="http://127.0.0.1:$PORT/app"
+  if [ "$OPEN" = 1 ]; then
+    (for _ in $(seq 1 60); do
+       if curl -fsS "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; then
+         if command -v open >/dev/null 2>&1; then open "$URL"
+         elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$URL" >/dev/null 2>&1
+         fi
+         break
+       fi
+       sleep 0.5
+     done) &
+  fi
+  exec "$BIN/aelio" serve --workspace "$WORKSPACE" --demo --host 127.0.0.1 --port "$PORT"
+fi
+
+# -------------------------------------------------------- --legacy: report
 
 # `import aelio` is not the test: the repo root is on sys.path, so the package
 # imports fine with none of its dependencies present. The console script only

@@ -1,0 +1,44 @@
+{
+  "catalog_version": "demo_catalog_v1",
+  "note": "Synthetic fixture data. Prices, stock and customers are invented for the deterministic demo.",
+  "products": [
+    {"id": "hp_aurora", "name": "Aurora ANC Headphones", "category": "headphones", "price": 189.0, "in_stock": true, "features": ["noise_cancelling", "wireless", "long_battery"], "rating": 4.6},
+    {"id": "hp_breeze", "name": "Breeze Open-Ear", "category": "headphones", "price": 79.0, "in_stock": true, "features": ["wireless", "sport"], "rating": 4.1},
+    {"id": "hp_cobalt", "name": "Cobalt Studio Wired", "category": "headphones", "price": 129.0, "in_stock": true, "features": ["wired", "studio"], "rating": 4.5},
+    {"id": "hp_drift", "name": "Drift ANC Lite", "category": "headphones", "price": 99.0, "in_stock": true, "features": ["noise_cancelling", "wireless"], "rating": 4.2},
+    {"id": "hp_eclipse", "name": "Eclipse Pro ANC", "category": "headphones", "price": 349.0, "in_stock": true, "features": ["noise_cancelling", "wireless", "long_battery", "spatial_audio"], "rating": 4.8},
+    {"id": "hp_fjord", "name": "Fjord Travel ANC", "category": "headphones", "price": 159.0, "in_stock": false, "features": ["noise_cancelling", "wireless", "foldable"], "rating": 4.4},
+    {"id": "lt_atlas", "name": "Atlas 14 Ultrabook", "category": "laptops", "price": 1099.0, "in_stock": true, "features": ["lightweight", "long_battery"], "rating": 4.5},
+    {"id": "lt_basalt", "name": "Basalt 16 Creator", "category": "laptops", "price": 1899.0, "in_stock": true, "features": ["dedicated_gpu", "oled"], "rating": 4.7},
+    {"id": "lt_cirrus", "name": "Cirrus 13 Student", "category": "laptops", "price": 649.0, "in_stock": true, "features": ["lightweight"], "rating": 4.0},
+    {"id": "lt_dune", "name": "Dune 15 Gaming", "category": "laptops", "price": 1299.0, "in_stock": false, "features": ["dedicated_gpu"], "rating": 4.3},
+    {"id": "lt_ember", "name": "Ember 14 Pro", "category": "laptops", "price": 1499.0, "in_stock": true, "features": ["lightweight", "long_battery", "oled"], "rating": 4.6},
+    {"id": "rs_arc", "name": "Arc Daily Trainer", "category": "running_shoes", "price": 120.0, "in_stock": true, "features": ["cushioned", "road"], "rating": 4.4},
+    {"id": "rs_bolt", "name": "Bolt Racer", "category": "running_shoes", "price": 210.0, "in_stock": true, "features": ["carbon_plate", "road", "lightweight"], "rating": 4.7},
+    {"id": "rs_crag", "name": "Crag Trail", "category": "running_shoes", "price": 140.0, "in_stock": true, "features": ["trail", "waterproof"], "rating": 4.3},
+    {"id": "rs_dash", "name": "Dash Budget Runner", "category": "running_shoes", "price": 65.0, "in_stock": true, "features": ["road"], "rating": 3.9},
+    {"id": "rs_ember", "name": "Ember Stability", "category": "running_shoes", "price": 135.0, "in_stock": false, "features": ["stability", "cushioned", "road"], "rating": 4.5},
+    {"id": "cm_alba", "name": "Alba Pour-Over Kit", "category": "coffee_makers", "price": 45.0, "in_stock": true, "features": ["manual"], "rating": 4.2},
+    {"id": "cm_brio", "name": "Brio Espresso", "category": "coffee_makers", "price": 399.0, "in_stock": true, "features": ["espresso", "milk_frother"], "rating": 4.6},
+    {"id": "cm_crema", "name": "Crema Drip 12", "category": "coffee_makers", "price": 89.0, "in_stock": true, "features": ["drip", "programmable"], "rating": 4.1},
+    {"id": "cm_doppio", "name": "Doppio Compact Espresso", "category": "coffee_makers", "price": 229.0, "in_stock": true, "features": ["espresso", "compact"], "rating": 4.3},
+    {"id": "bp_alpine", "name": "Alpine 30L Pack", "category": "backpacks", "price": 140.0, "in_stock": true, "features": ["waterproof", "hiking"], "rating": 4.5},
+    {"id": "bp_city", "name": "City Commuter 20L", "category": "backpacks", "price": 85.0, "in_stock": true, "features": ["laptop_sleeve", "lightweight"], "rating": 4.2},
+    {"id": "bp_drifter", "name": "Drifter Travel 40L", "category": "backpacks", "price": 175.0, "in_stock": true, "features": ["laptop_sleeve", "carry_on"], "rating": 4.6},
+    {"id": "bp_scout", "name": "Scout Kids Pack", "category": "backpacks", "price": 35.0, "in_stock": false, "features": ["lightweight"], "rating": 4.0}
+  ],
+  "customers": [
+    {"customer_id": "cust_ada", "preferences": {"features": ["noise_cancelling", "long_battery"], "avoid": ["wired"]}},
+    {"customer_id": "cust_bo", "preferences": {"features": ["lightweight"], "avoid": []}},
+    {"customer_id": "cust_cy", "preferences": {"features": ["waterproof"], "avoid": ["sport"]}},
+    {"customer_id": "cust_di", "preferences": {"features": ["espresso"], "avoid": []}},
+    {"customer_id": "cust_eli", "preferences": null}
+  ],
+  "orders": [
+    {"order_id": "ord_1001", "customer_id": "cust_ada", "status": "shipped", "total": 189.0, "delivered_days_ago": null, "refund_eligible": false},
+    {"order_id": "ord_1002", "customer_id": "cust_ada", "status": "delivered", "total": 79.0, "delivered_days_ago": 5, "refund_eligible": true},
+    {"order_id": "ord_1003", "customer_id": "cust_bo", "status": "delivered", "total": 649.0, "delivered_days_ago": 45, "refund_eligible": false},
+    {"order_id": "ord_1004", "customer_id": "cust_cy", "status": "processing", "total": 140.0, "delivered_days_ago": null, "refund_eligible": false},
+    {"order_id": "ord_1005", "customer_id": "cust_di", "status": "delivered", "total": 229.0, "delivered_days_ago": 2, "refund_eligible": true}
+  ]
+}

@@ -33,7 +33,7 @@ def gated(tmp_path):
     calls = tmp_path / "calls.log"
     proc = subprocess.Popen(
         [sys.executable, "-m", "aelio_gate.server", "--spec", str(spec), "--quiet",
-         "--", sys.executable, "tests/fake_mcp_server.py"],
+         "--", sys.executable, "examples/fake_mcp_server.py"],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True, bufsize=1, env={"AELIO_TEST_CALLS": str(calls), "PATH": "/usr/bin:/bin",
                                    "PYTHONPATH": "."})
@@ -136,7 +136,7 @@ def gate_proc(tmp_path):
         calls = tmp_path / f"calls{len(procs)}.log"
         proc = subprocess.Popen(
             [sys.executable, "-m", "aelio_gate.server", "--spec", str(spec),
-             "--quiet", *extra, "--", sys.executable, "tests/fake_mcp_server.py"],
+             "--quiet", *extra, "--", sys.executable, "examples/fake_mcp_server.py"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             text=True, bufsize=1,
             env={"AELIO_TEST_CALLS": str(calls), "PATH": "/usr/bin:/bin",

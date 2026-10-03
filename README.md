@@ -8,7 +8,29 @@ lets you turn any unwanted path into a rule enforced at tool dispatch.
 
 No SDK, no code change: point it at your traces.
 
-## 60-second quickstart
+## Quickstart: the console
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[web]' -c constraints.txt
+.venv/bin/aelio serve --workspace ./out/workspace --demo     # or simply: ./start.sh
+```
+
+Open <http://127.0.0.1:8787/app>. No API key is needed. A deterministic demo shop agent and a
+fixture model run the real orchestration, telemetry, storage and evaluation path, and their
+data is labelled as fixture everywhere. From the console you can chat with the agent
+(Playground), run the scenario benchmark, explore task families and execution variants,
+compare strategies, build and evaluate a workflow, activate and roll it back, and gate tool
+calls with policies. External agents connect over OTLP/HTTP at `/v1/traces`.
+
+- [docs/operations.md](docs/operations.md): install, commands, migration, retention,
+  backup/restore, integrations, workflow control and troubleshooting.
+- [docs/contracts.md](docs/contracts.md): vocabulary, schemas, graph semantics and the API.
+- [docs/REPAIR-REPORT.md](docs/REPAIR-REPORT.md): what was verified, with evidence, and known
+  limits (supersedes `docs/IMPLEMENTATION-REPORT.md`).
+- `aelio verify` runs the deterministic acceptance journey and exits non-zero on failure.
+
+## 60-second quickstart: static report (legacy flow)
 
 ```sh
 pip install -e .
@@ -58,7 +80,12 @@ SELECT source, activity, count(*) FROM read_parquet('events.parquet')
 WHERE kind = 'execute_tool' GROUP BY 1, 2;
 ```
 
-## The console: insight, preview, apply, verify
+## Legacy static report console: insight, preview, apply, verify
+
+This section and the ones under it (severity, tiles, apply, process map, light and dark)
+describe the **legacy static report** written by `aelio analyze --dashboard` and
+`./start.sh --legacy`. The live console (`aelio serve`, `/app`) is described in the quickstart
+above and in [docs/operations.md](docs/operations.md).
 
 `--dashboard` writes a seven-screen console — Overview, Money, Reliability,
 Behaviour, Policy, Sessions, Actions — built around actions rather than charts.
@@ -201,9 +228,10 @@ to pan. A position monitor reads `x y · zoom` in the corner. Wheel zooms, drag
 pans, double-click fits, and with the canvas focused `+` `-` `0` `1` and the
 arrow keys do the same from the keyboard.
 
-## Light and dark
+## Light and dark (legacy static report)
 
-Both themes ship, chosen from a segmented switch in the top bar — both options
+The live console applies the theme the same way before first paint (`aelio/web/theme.js`,
+stored under `aelio.theme`, defaulting to the OS preference). In the static report, both themes ship, chosen from a segmented switch in the top bar — both options
 visible, the active one filled, so the control says what it will do before you
 press it. The choice persists in `localStorage` and a first visit follows the
 OS preference. The theme is applied before first paint, so a light-theme reader
