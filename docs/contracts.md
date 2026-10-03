@@ -36,6 +36,15 @@ task was achieved is a separate, versioned evaluation (deterministic
 `recommendation_correctness_v1`, human review, or none → `unknown`). Human reviews require
 per-criterion reasons and supersede, never overwrite, earlier evaluations.
 
+`recommendation_correctness_v1@3` (2026-10-03, IV01) adds the critical criterion
+`constraints_match_request`: the result's `constraints_used` (category, budget, currency `USD`,
+features) is rendered as a factual header, so it must equal the canonical request. A
+clarification may omit the keys it is asking about but may not contradict the request. Results
+evaluated under `@2` keep their recorded scope; `evidence_contracts()` treats experiments
+produced under `@2` as stale, so they cannot qualify a new activation and active activations
+that cite them are paused for review. Re-assembly supersedes `@2` deterministic evaluations
+with `@3` rows; the old rows are kept.
+
 ## Canonical event schema (`canonical.EVENT_SCHEMA_VERSION = 9`)
 
 One row per span/log, stored in Parquet parts and indexed in SQLite. Columns are

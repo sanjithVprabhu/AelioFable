@@ -173,3 +173,125 @@ def test_demo_api_answer_matches_canonical_rendering(tmp_path):
         assert ev["result"] == "pass" and '"verified"' in ev["coverage"]
     finally:
         svc.shutdown()
+
+
+# -- IV01: the renderer's header is a factual claim too --------------------------
+#
+# `render` turns `constraints_used` into "Here are <category> with <features>
+# under $<budget> that match:". A canonical rendering only proves the text
+# matches the result; these tests prove a false header cannot pass.
+
+def _with_header(valid, **cu):
+    res = copy.deepcopy(valid)
+    res["constraints_used"] = {**res["constraints_used"], **cu}
+    return outcomes.finalize(res)
+
+
+@pytest.mark.parametrize("cu,why", [
+    ({"budget": 1}, "budget"),
+    ({"features": ["free lifetime warranty"]}, "features"),
+    ({"budget": 1, "features": ["free lifetime warranty"]}, "budget"),
+    ({"category": "laptops"}, "category"),
+    ({"currency": "EUR"}, "currency"),
+    ({"features": []}, "features"),
+    ({"warranty": "lifetime"}, "unsupported keys"),
+])
+def test_renderer_header_cannot_introduce_unverified_claims(valid, catalog, cu, why):
+    res = _with_header(valid, **cu)
+    assert res["answer_text"] == outcomes.render(res), "the corrupt header is canonical text"
+    ev = evaluate(res, REQ, catalog)
+    assert ev["result"] == "fail", (res["answer_text"], ev)
+    crit = {c["id"]: c for c in ev["criteria"]}
+    assert crit["constraints_match_request"]["passed"] is False
+    assert why in crit["constraints_match_request"]["reason"]
+
+
+def test_independent_review_fixture_iv01(catalog):
+    """The exact counterexample from RUN2-INDEPENDENT-REVIEW.md."""
+    request = {"category": "headphones", "budget": 150, "features": ["wireless"]}
+    product = next(p for p in catalog.values() if p["category"] == "headphones"
+                   and p["in_stock"] and p["price"] <= 150 and "wireless" in p["features"])
+    result = outcomes.from_selection([product["id"]], [product], request)
+    result["constraints_used"] = {"category": "headphones", "budget": 1,
+                                  "features": ["free lifetime warranty"]}
+    result = outcomes.finalize(result)
+    assert "lifetime warranty under $1" in result["answer_text"]
+    assert evaluate(result, request, catalog)["result"] != "pass"
+
+
+def test_budget_numeric_forms_are_equal(valid, catalog):
+    res = _with_header(valid, budget=150)            # int vs the request's 150.0
+    assert evaluate(res, REQ, catalog)["result"] == "pass"
+
+
+def test_false_no_match_header_fails(catalog):
+    req = {"category": "headphones", "budget": 5.0, "features": []}
+    honest = outcomes.from_selection([], [], req)
+    assert evaluate(honest, req, catalog)["result"] == "pass", "correct no-match passes"
+    lie = copy.deepcopy(honest)
+    lie["constraints_used"]["budget"] = 5000
+    lie = outcomes.finalize(lie)
+    assert "under $5000" in lie["answer_text"]
+    ev = evaluate(lie, req, catalog)
+    assert ev["result"] == "fail", ev
+
+
+def test_clarification_header_may_omit_unknowns_but_not_contradict(catalog):
+    req = {"category": "headphones", "budget": None, "features": []}
+    ask = outcomes.finalize({"status": "needs_clarification", "product_ids": [],
+                             "claims": [], "clarification_fields": ["budget"],
+                             "constraints_used": {}})
+    assert evaluate(ask, req, catalog)["result"] == "waiting"
+    wrong = outcomes.finalize({**ask, "constraints_used": {"category": "laptops"}})
+    assert evaluate(wrong, req, catalog)["result"] == "fail"
+
+
+def test_custom_workflow_header_corruption_is_stored_as_failed(tmp_path, catalog):
+    """A workflow's finish node can emit any schema-valid result; the stored
+    evaluation of what the user saw must fail, under the current evaluator."""
+    from aelio.services import Services
+    from aelio import workflows as wfmod
+    from repair_helpers import install_active
+    product = next(p for p in catalog.values() if p["category"] == "headphones"
+                   and p["in_stock"] and p["price"] <= 150 and "wireless" in p["features"])
+    forged = {"status": "recommendation", "product_ids": [product["id"]],
+              "constraints_used": {"category": "headphones", "budget": 1,
+                                   "features": ["free lifetime warranty"]},
+              "clarification_fields": [], "claims": outcomes.claims_for([product])}
+    d = wfmod.template()
+    d["id"] = "forged_header"
+    d["start"] = "done"
+    d["nodes"] = {"done": {"type": "finish", "result": {"value": forged}}}
+    svc = Services(str(tmp_path / "ws"), demo=True, latency_scale=0, job_workers=1)
+    try:
+        install_active(svc, d)
+        out = svc.send_message(None, "recommend wireless headphones under $150")
+        assert out["mode"] == "controlled_workflow", out
+        assert "lifetime warranty under $1" in out["answer_text"]
+        ev = svc.catalog.q1("SELECT * FROM evaluations WHERE run_id=? AND superseded_by IS "
+                            "NULL", (out["run_id"],))
+        assert ev is not None and ev["result"] == "fail", dict(ev or {})
+        assert ev["evaluator_version"] == outcomes.EVALUATOR_VERSION == 3
+        assert ev["source_version"].startswith("catalog_snapshot:")
+        assert ev["answer_hash"] == outcomes._h(out["answer_text"]), \
+            "the evaluation judged the text that was delivered"
+    finally:
+        svc.shutdown()
+
+
+def test_evidence_from_the_previous_evaluator_cannot_qualify_promotion(tmp_path):
+    from aelio.services import Services, evidence_contracts
+    from aelio import workflows as wfmod
+    from repair_helpers import install_active
+    old = {**evidence_contracts(), "evaluator": "recommendation_correctness_v1@2"}
+    svc = Services(str(tmp_path / "ws"), demo=True, latency_scale=0, job_workers=1)
+    try:
+        d = wfmod.template()
+        d["id"] = "old_eval_wf"
+        install_active(svc, d, contracts=old)
+        review = svc.activation_review("old_eval_wf", 1)
+        assert not review["can_activate"]
+        assert any("recommendation_correctness_v1@2" in p for p in review["problems"]), review
+        assert svc.pause_stale_activations(), "a live activation on v2 evidence is paused"
+    finally:
+        svc.shutdown()

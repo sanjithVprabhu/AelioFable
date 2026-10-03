@@ -15,13 +15,19 @@ providers may only select product ids from tool results; their prose is never
 delivered as the answer. `finalize` stamps the renderer version, the hash of
 the delivered text and the hash of the structured result.
 
-`recommendation_correctness_v1` version 2 judges two things separately:
+`recommendation_correctness_v1` version 3 judges two things separately:
 structured validity (the result against the isolated catalog snapshot) and
 visible-answer coverage (`verified | partial | unknown | failed`: does the
 delivered text equal the canonical rendering of those claims?). An overall
 pass needs both. Results: pass | fail | partial | waiting (appropriate
 clarification) | unknown (no usable evidence, or the delivered answer cannot
 be checked). Unknown is never counted as a pass. A correct no-match passes.
+
+Version 3 also treats `constraints_used` as untrusted: the renderer turns it
+into a factual header, so it must equal the canonical request (category,
+budget, currency, features) or the result fails `constraints_match_request`.
+A canonical rendering proves the text matches the result, not that the
+result's header is true.
 """
 from __future__ import annotations
 
@@ -31,7 +37,7 @@ import json
 from .tools import validate
 
 EVALUATOR_ID = "recommendation_correctness_v1"
-EVALUATOR_VERSION = 2
+EVALUATOR_VERSION = 3
 RENDERER_VERSION = "recommendation_renderer_v2"
 CLAIM_FIELDS = ("price", "in_stock", "features", "category", "name")
 DISPLAY_FIELDS = ("name", "price", "in_stock")
@@ -161,6 +167,44 @@ def coverage(result: dict) -> dict:
             "reason": "delivered text equals the canonical rendering of the validated claims"}
 
 
+def _num(v):
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def constraint_mismatches(cu: dict, request: dict, partial: bool = False) -> list[str]:
+    """Where `constraints_used` disagrees with the canonical request.
+
+    Every key the renderer can display is checked. With `partial` (a
+    clarification), absent or null keys are allowed — they are the unknowns
+    being asked about — but a stated value must still equal the request."""
+    out = []
+    if not isinstance(cu, dict):
+        return ["constraints_used is not an object"]
+    unknown = set(cu) - {"category", "budget", "features", "currency"}
+    if unknown:
+        out.append(f"unsupported keys {sorted(unknown)}")
+    if cu.get("currency") not in (None, CURRENCY):
+        out.append(f"currency {cu.get('currency')!r} (only {CURRENCY} is supported)")
+    for key in ("category", "budget"):
+        got, want = cu.get(key), request.get(key)
+        if partial and got is None:
+            continue
+        if key == "budget":
+            same = (got is None and want is None) or (
+                _num(got) is not None and _num(want) is not None and _num(got) == _num(want))
+        else:
+            same = got == want
+        if not same:
+            out.append(f"{key} {got!r} (request {want!r})")
+    got_f, want_f = cu.get("features"), list(request.get("features") or [])
+    if not (partial and got_f is None):
+        if not isinstance(got_f, list) or any(not isinstance(f, str) for f in got_f):
+            out.append(f"features {got_f!r} is not a list of strings")
+        elif sorted(set(got_f)) != sorted(set(want_f)):
+            out.append(f"features {sorted(set(got_f))} (request {sorted(set(want_f))})")
+    return out
+
+
 def claims_for(products: list[dict]) -> list[dict]:
     out = []
     for p in products:
@@ -188,6 +232,15 @@ def evaluate(result: dict | None, request: dict, catalog: dict[str, dict]) -> di
         add("schema_valid", False, "; ".join(errs[:3]))
         return _summ(crit, result)
     add("schema_valid", True, "result matches recommendation_result_v1")
+    # The renderer's header ("Here are headphones with X under $Y that match")
+    # asserts these constraints as facts about the selection, so they are
+    # untrusted until they equal the canonical request the rest of this
+    # evaluation judges against.
+    bad_cu = constraint_mismatches(result.get("constraints_used") or {}, request,
+                                   partial=result["status"] == "needs_clarification")
+    add("constraints_match_request", not bad_cu,
+        "displayed constraints equal the request" if not bad_cu else
+        f"displayed constraints differ from the request: {'; '.join(bad_cu[:4])}")
     st = result["status"]
     cat_ = request.get("category")
     budget = request.get("budget")
