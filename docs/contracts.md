@@ -235,6 +235,28 @@ under one version of a rule never satisfies a changed version, so editing a rule
 re-requires its prerequisite. In observe mode the MCP gate leaves `tools/list` unchanged and
 lets every call through. It records what enforcement would have withheld from the listing
 (`aelio.gate.tools_would_withhold`) and the calls it would have blocked (`would_block`).
+**Call caps (IV04, schema v10).** `max_calls {tool, limit}` caps dispatched attempts of the
+tool per task, across runs, contexts, resources and retries. Each attempt under an enforcing
+cap takes a `tool_attempt_slots` row in the same write transaction that counts existing slots
+(plus pre-v10 receipt attempts), and only if every applicable enforcing cap still has room;
+otherwise nothing dispatches. Each retry needs its own slot. A slot is released only when the
+attempt provably never dispatched (budget refused it); dispatched failures and uncertain
+attempts stay consumed. Consumption is counted by policy id, so editing a policy does not reset
+a task's use. An unknown task identity cannot satisfy or bypass a per-task cap: the call is
+blocked. Observe-mode caps never reserve, withhold or block; they record `would_block`. The MCP
+gate has no `max_calls` rule type (its cost rule caps consecutive repeats), so cap parity does
+not apply there.
+
+**Attempt authority (IV05, schema v10).** Each workflow node attempt is granted a
+`node_authority` row. Abandoning a parallel branch, falling back, sealing the execution,
+finishing the run and restarting the process revoke it durably before the competing state is
+published. The dispatcher checks it in the same write transaction that publishes the
+receipt's predicate: a revoked attempt's result is kept (status, predicate, result hash) for
+audit, but the receipt is published with `revoked_reason = "late: …"`, so it can never satisfy a
+prerequisite. Authority is separate from the checkpoint revision, so a sibling's checkpoint
+never invalidates legitimate parallel work, and an on-time result keeps authorising its own
+task and resource only. Agent-path calls carry no authority and are their own segment.
+
 Legacy MCP precedence rules are translated explicitly and labelled `verified_scoped`, `completed_scoped` or
 `completed_in_task`. Historical preview replays recorded calls and says it is
 not a counterfactual outcome or a measured false-positive rate.
@@ -294,8 +316,16 @@ Durable operations (`operations` table, `aelio/operations.py`). Every mutation t
 - Same key with a different request body: 409 `idempotency_conflict`.
 - Startup recovery: never-claimed reservations become `interrupted/not_dispatched` and may be
   retried with the same key; running ones become `interrupted`, and their reserved entities
-  (run, receipts) carry the recovered outcome. Failed 5xx operations may be retried with the
-  same key.
+  (run, receipts) carry the recovered outcome. A running operation that had recorded its
+  dispatch milestone becomes `uncertain` instead.
+- Reopening (IV03, 2026-10-03): a finished operation runs again under the same key only with
+  proof that no work escaped: `recovery = not_dispatched`, or `rolled_back` (a metadata-only
+  API mutation whose 5xx failure rolled its transaction back). An error status alone never
+  reopens. A playground message records `reserved.dispatched_ns` before the runtime runs and
+  `reserved.outcome` when it returns; a failure after dispatch ends `uncertain`, and a retry
+  with the same key publishes the recorded outcome, or the run's durable record once it is
+  terminal, under a fresh claim. It never runs the agent again; with no durable outcome it
+  answers `uncertain` with the reason.
 - Playground messages always reserve (a key is generated when none is sent). `?wait=` (0–60 s)
   bounds how long the request waits before answering 202.
 - The console client reuses one key across network failures and 5xx retries of the same

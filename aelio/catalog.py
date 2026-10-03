@@ -20,7 +20,7 @@ import time
 import uuid
 from contextlib import contextmanager
 
-CATALOG_SCHEMA_VERSION = 9
+CATALOG_SCHEMA_VERSION = 10
 MARKER = "workspace.json"
 
 
@@ -380,6 +380,21 @@ CREATE TABLE search_documents (
   snippet TEXT, vector BLOB NOT NULL, created_ns INTEGER NOT NULL,
   PRIMARY KEY (index_id, run_id));
 CREATE INDEX search_documents_run ON search_documents(run_id);
+"""),
+    (10, """
+CREATE TABLE tool_attempt_slots (
+  slot_id TEXT PRIMARY KEY, task_id TEXT NOT NULL, tool TEXT NOT NULL,
+  receipt_id TEXT NOT NULL, attempt INTEGER NOT NULL, policies TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('consumed', 'released')), reason TEXT,
+  created_ns INTEGER NOT NULL, updated_ns INTEGER NOT NULL);
+CREATE INDEX tool_attempt_slots_scope ON tool_attempt_slots(task_id, tool, state);
+CREATE INDEX tool_attempt_slots_receipt ON tool_attempt_slots(receipt_id);
+CREATE TABLE node_authority (
+  authority_id TEXT PRIMARY KEY, execution_id TEXT NOT NULL, node_id TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('valid', 'revoked')), reason TEXT,
+  created_ns INTEGER NOT NULL, revoked_ns INTEGER);
+CREATE INDEX node_authority_exec ON node_authority(execution_id, state);
+ALTER TABLE receipts ADD COLUMN authority_id TEXT;
 """),
 ]
 

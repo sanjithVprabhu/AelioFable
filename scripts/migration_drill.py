@@ -38,6 +38,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, ROOT)
 
 from release_evidence import source_manifest  # noqa: E402
+from aelio.catalog import CATALOG_SCHEMA_VERSION as CURRENT  # noqa: E402
 
 PRESERVED = ("runs", "tasks", "sessions", "evaluations", "workflows", "experiments",
              "activations", "checkpoints", "receipts", "families", "event_index", "parts")
@@ -276,7 +277,7 @@ def run(source: str, out: str, evidence: str | None) -> int:
             "backup_content_equals_pre": bool(bdir) and logical_digest(bcat) == pre["logical"],
             "stderr": proc.stderr[-300:]})
     post = counts(cat)
-    d.step("schema_upgraded", schema(cat) == 9 and mig.get("schema_version_after") == 9,
+    d.step("schema_upgraded", schema(cat) == CURRENT and mig.get("schema_version_after") == CURRENT,
            {"before": pre["schema"], "after": schema(cat)})
     fresh_cat = os.path.join(out, "fresh-schema", "catalog.sqlite")
     os.makedirs(os.path.dirname(fresh_cat), exist_ok=True)
@@ -382,7 +383,7 @@ def run(source: str, out: str, evidence: str | None) -> int:
     proc = d.cli("workspace", "migrate", "--workspace", A)
     again = json.loads(proc.stdout) if proc.returncode == 0 else {}
     d.step("re_migration_after_restore",
-           proc.returncode == 0 and schema(cat) == 9 and again.get("backup") != bdir
+           proc.returncode == 0 and schema(cat) == CURRENT and again.get("backup") != bdir
            and counts(cat)["runs"] == pre["counts"]["runs"],
            {"exit": proc.returncode, "schema": schema(cat), "runs": counts(cat)["runs"]})
 
@@ -456,7 +457,7 @@ def _serve_backs_up_first(d: Drill, root: str, pre: dict) -> None:
     d.step("serve_backs_up_before_upgrading",
            any("Application startup complete" in x for x in lines) and len(bdirs) == 1
            and schema(bcat) == pre["schema"] and logical_digest(bcat) == pre["logical"]
-           and schema(os.path.join(root, "catalog.sqlite")) == 9,
+           and schema(os.path.join(root, "catalog.sqlite")) == CURRENT,
            {"backups": bdirs, "backup_schema": schema(bcat) if bcat else None,
             "backup_content_equals_pre": bool(bcat) and logical_digest(bcat) == pre["logical"],
             "schema_after_start": schema(os.path.join(root, "catalog.sqlite")),

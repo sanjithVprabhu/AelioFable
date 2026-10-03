@@ -383,6 +383,8 @@ class Runtime:
                     fields["pending"] = pending
                 if reason is not None:
                     fields["reason"] = reason
+                if state in ("waiting_input",) + TERMINAL:
+                    self.execs.revoke(box["ex"]["execution_id"], f"execution {state}")
                 box["ex"] = self.execs.save(box["ex"], **fields)
                 if state in ("waiting_input",) + TERMINAL:
                     box["sealed"] = True
@@ -414,6 +416,9 @@ class Runtime:
 
         def fallback(reason, c=None):
             budget.end_segment()
+            # Fence first: no in-flight attempt of this segment may authorise
+            # anything once the fallback is chosen (IV05).
+            self.execs.revoke(box["ex"]["execution_id"], f"workflow fell back: {reason}")
             states_fb = dict(states)
             with lock:
                 if not box["sealed"]:
@@ -431,12 +436,14 @@ class Runtime:
             retry = n.get("retry")
             with lock:
                 states[nid] = "running"
+            auth = self.execs.grant(box["ex"]["execution_id"], nid)
             o = self.dispatcher.dispatch(
                 ctx, n["tool"], args, batch_id=batch,
                 consumes=deps or ([ctx.route_op] if not batch else None), workflow_node=nid,
                 max_retries=retry.get("max") if isinstance(retry, dict) and "max" in retry
                 else None,
-                timeout_s=(n["timeout_ms"] / 1000) if n.get("timeout_ms") else None)
+                timeout_s=(n["timeout_ms"] / 1000) if n.get("timeout_ms") else None,
+                authority=auth)
             with lock:
                 ops[nid] = o.operation_id
                 if box["sealed"] or nid in box["closed"]:
@@ -575,6 +582,10 @@ class Runtime:
                                 break
                             cond.wait(min(rem, 0.25))
                         accepted = {b for b in todo if b in done and done[b][0]}
+                    abandoned = [b for b in todo if b not in accepted]
+                    self.execs.revoke(box["ex"]["execution_id"],
+                                      f"branch abandoned at parallel node {cur}",
+                                      nodes=abandoned)
                     with lock:
                         for b in todo:
                             if b not in accepted:
@@ -687,6 +698,7 @@ class Runtime:
         if not ex:
             return None
         ex = self.execs.get(ex["execution_id"])
+        self.execs.revoke(ex["execution_id"], f"run {status}")
         if ex["state"] != "running":
             return ex
         uncertain = "uncertain" in (ex["node_states"] or {}).values()
@@ -713,6 +725,9 @@ class Runtime:
         guessed: an in-flight write with an unresolved receipt is `uncertain`."""
         out = []
         now_wall = time.time_ns()
+        # Workers of the previous process are gone; nothing they held may
+        # authorise after a restart. Resumed work is granted fresh authority.
+        self.execs.revoke_stale("process restarted")
         for r in self.catalog.q("SELECT execution_id FROM workflow_executions WHERE "
                                 "state='running'"):
             ex = self.execs.get(r["execution_id"])

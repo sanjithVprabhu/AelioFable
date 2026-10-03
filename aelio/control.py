@@ -258,6 +258,71 @@ class PolicyGate:
         with self.catalog.tx() as c:
             return c.execute(sql, args).rowcount
 
+    # -- attempt capacity (IV04) ---------------------------------------------
+    #
+    # `max_calls` caps actual tool attempts per (task, tool), across runs and
+    # retries. Checking a count and dispatching are separate steps, so the
+    # count is authoritative only when the slot is taken in the same write
+    # transaction that counts: one durable row per attempt, inserted only if
+    # every applicable enforcing cap still has room. A slot is released only
+    # when dispatch provably never started; a dispatched attempt that failed
+    # or is uncertain stays consumed. Counting is by policy id, not version,
+    # so editing a policy cannot reset what a task has already used.
+
+    def enforcing_caps(self, ctx: RunContext, tool: str, family: str | None) -> list[dict]:
+        return [p for p in self.active_rules()
+                if p["mode"] == "enforce" and p["rule"].get("type") == "max_calls"
+                and p["rule"].get("tool") == tool and self.in_scope(p["scope"], ctx, family)]
+
+    @staticmethod
+    def attempts_used(c, task_id: str, tool: str) -> int:
+        slots = c.execute("SELECT COUNT(*) FROM tool_attempt_slots WHERE task_id=? AND tool=? "
+                          "AND state='consumed'", (task_id, tool)).fetchone()[0]
+        legacy = c.execute(
+            "SELECT COALESCE(SUM(CASE WHEN status='started' THEN MAX(attempts, 1) "
+            "ELSE attempts END), 0) FROM receipts r WHERE task_id=? AND tool=? AND status IN "
+            "('started','succeeded','failed','uncertain') AND NOT EXISTS (SELECT 1 FROM "
+            "tool_attempt_slots s WHERE s.receipt_id = r.receipt_id)",
+            (task_id, tool)).fetchone()[0]
+        return int(slots) + int(legacy)
+
+    def reserve_attempt(self, ctx: RunContext, tool: str, family: str | None,
+                        receipt_id: str, attempt: int) -> tuple[str | None, Decision | None]:
+        """Take one attempt slot under every applicable enforcing cap, or none.
+
+        Returns (slot_id, None) when reserved, (None, None) when no enforcing
+        cap applies, and (None, Decision(block)) when any cap is exhausted."""
+        caps = self.enforcing_caps(ctx, tool, family)
+        if not caps:
+            return None, None
+        if not ctx.task_id:
+            p = caps[0]
+            return None, Decision("block", False, "task identity unknown: a per-task call cap "
+                                  "cannot be enforced, so the call is not dispatched",
+                                  p["policy_id"], p["version"], "enforce")
+        slot = new_id("slot")
+        with self.catalog.tx() as c:
+            used = self.attempts_used(c, ctx.task_id, tool)
+            for p in caps:
+                limit = int(p["rule"]["limit"])
+                if used >= limit:
+                    return None, Decision(
+                        "block", False, f"{tool} already used {used} of {limit} attempts in "
+                        "this task", p["policy_id"], p["version"], "enforce")
+            c.execute("INSERT INTO tool_attempt_slots VALUES (?,?,?,?,?,?,?,?,?,?)",
+                      (slot, ctx.task_id, tool, receipt_id, attempt,
+                       dumps([[p["policy_id"], p["version"]] for p in caps]), "consumed",
+                       None, now_ns(), now_ns()))
+        return slot, None
+
+    def release_attempt(self, slot_id: str | None, reason: str) -> None:
+        """Return a slot whose attempt was never dispatched."""
+        if not slot_id:
+            return
+        with self.catalog.tx() as c:
+            c.execute("UPDATE tool_attempt_slots SET state='released', reason=?, updated_ns=? "
+                      "WHERE slot_id=? AND state='consumed'", (reason, now_ns(), slot_id))
+
     def evaluate(self, rule: dict, ctx: RunContext, tool: str, resource: str | None,
                  calls_so_far: int) -> tuple[bool, str]:
         v = policycore.evaluate_rule(rule, task_id=ctx.task_id, tool=tool, resource=resource,
@@ -266,13 +331,12 @@ class PolicyGate:
 
     def decide(self, ctx: RunContext, tool: str, resource: str | None,
                family: str | None) -> Decision:
-        calls = sum(1 for r in ctx.receipts if r["tool"] == tool and r["status"] in
-                    ("succeeded", "failed", "uncertain", "started"))
+        # Dispatched attempts only (the same accounting reserve_attempt uses):
+        # a receipt that failed before dispatch consumed nothing.
+        calls = sum(max(1, r.get("attempts") or 0) for r in ctx.receipts
+                    if r["tool"] == tool and r["status"] == "started")
         if ctx.task_id:
-            row = self.catalog.q1("SELECT COUNT(*) n FROM receipts WHERE task_id=? AND tool=? "
-                                  "AND status IN ('succeeded','failed','uncertain')",
-                                  (ctx.task_id, tool))
-            calls = max(calls, row["n"] if row else 0)
+            calls = max(calls, self.attempts_used(self.catalog.conn(), ctx.task_id, tool))
         decision = Decision("allow", True, "no applicable policy")
         for p in self.active_rules():
             if p["rule"].get("type") not in ENFORCEABLE:
@@ -313,7 +377,13 @@ class Dispatcher:
     def dispatch(self, ctx: RunContext, tool: str, args: dict, *, model_turn_id=None,
                  batch_id=None, consumes=None, workflow_node=None, parent=None,
                  idempotency_key: str | None = None, max_retries: int | None = None,
-                 timeout_s: float | None = None) -> ToolOutcome:
+                 timeout_s: float | None = None, authority: str | None = None) -> ToolOutcome:
+        """Dispatch one tool call through policy, capacity and budget.
+
+        `authority` (a `node_authority` id) fences fact publication: a result
+        whose authority was revoked (branch abandoned, fallback, cancel,
+        restart) is recorded for audit but published revoked, so it can never
+        satisfy a prerequisite (IV05)."""
         ctx.check_cancel()
         spec = ctx.registry.get(tool)
         cat = ctx.catalog
@@ -371,9 +441,23 @@ class Dispatcher:
             max_attempts = 1 + max(0, retries)
             while attempts < max_attempts:
                 ctx.check_cancel()
+                slot, capped = ctx.gate.reserve_attempt(ctx, tool, family, rid, attempts + 1)
+                if capped is not None:
+                    self._decision(ctx, tool, capped, resource, model_turn_id, batch_id, parent)
+                    if attempts == 0:
+                        ctx.blocked += 1
+                        self._set(cat, receipt, "blocked", business="blocked",
+                                  error=capped.reason)
+                        return ToolOutcome(False, error=capped.reason,
+                                           category="blocked_by_policy", blocked=True,
+                                           receipt_id=rid)
+                    last_err = ToolError(f"retry not dispatched: {capped.reason}",
+                                         category="capacity")
+                    break
                 try:
                     ctx.reserve("tool")
                 except BudgetExceeded as e:
+                    ctx.gate.release_attempt(slot, f"not dispatched: {e}")
                     if attempts == 0:
                         self._set(cat, receipt, "failed", transport="not_dispatched",
                                   error=str(e))
@@ -430,7 +514,8 @@ class Dispatcher:
                 span.attr("gen_ai.tool.call.result", json.dumps(result, default=str)[:4000])
                 span.end()
                 self._set(cat, receipt, "succeeded", predicate=preds or None, transport="ok",
-                          business="ok", result_hash=arg_hash(result), attempts=attempts)
+                          business="ok", result_hash=arg_hash(result), attempts=attempts,
+                          authority=authority)
                 ctx.results[op_id] = result
                 return ToolOutcome(True, result=result, operation_id=op_id, attempts=attempts,
                                    receipt_id=rid)
@@ -444,9 +529,21 @@ class Dispatcher:
 
     @staticmethod
     def _set(cat, receipt, status, predicate=None, transport=None, business=None,
-             result_hash=None, error=None, attempts=None, reconciled=None) -> None:
+             result_hash=None, error=None, attempts=None, reconciled=None,
+             authority=None) -> None:
         receipt["status"] = status
         with cat.tx() as c:
+            if authority is not None:
+                # Checked in the same write transaction as the publication, so
+                # it is ordered atomically against a competing revocation.
+                a = c.execute("SELECT state, reason FROM node_authority WHERE authority_id=?",
+                              (authority,)).fetchone()
+                c.execute("UPDATE receipts SET authority_id=? WHERE receipt_id=?",
+                          (authority, receipt["receipt_id"]))
+                if a is None or a["state"] != "valid":
+                    why = "late: " + ((a["reason"] if a else None) or "authority not found")
+                    c.execute("UPDATE receipts SET revoked_ns=?, revoked_reason=? WHERE "
+                              "receipt_id=?", (now_ns(), why, receipt["receipt_id"]))
             c.execute("UPDATE receipts SET status=?, predicate=COALESCE(?, predicate), "
                       "transport_outcome=COALESCE(?, transport_outcome), "
                       "business_outcome=COALESCE(?, business_outcome), "

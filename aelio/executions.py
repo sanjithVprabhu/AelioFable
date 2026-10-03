@@ -223,6 +223,43 @@ class Executions:
                                     (task_id,)))
 
 
+    # -- node attempt authority (IV05) ----------------------------------------
+    #
+    # A node attempt may publish authorising facts only while its authority is
+    # valid. Authority is separate from the checkpoint revision, so a sibling's
+    # checkpoint write never invalidates legitimate parallel work. Abandoning a
+    # branch, falling back, cancelling, finishing or restarting revokes it
+    # durably *before* the competing state is published; the dispatcher checks
+    # it in the same transaction that would publish the fact.
+
+    def grant(self, execution_id: str, node_id: str) -> str:
+        aid = new_id("auth")
+        with self.catalog.tx() as c:
+            c.execute("INSERT INTO node_authority VALUES (?,?,?,?,?,?,?)",
+                      (aid, execution_id, node_id, "valid", None, now_ns(), None))
+        return aid
+
+    def revoke(self, execution_id: str, reason: str, nodes=None) -> int:
+        sql = ("UPDATE node_authority SET state='revoked', reason=?, revoked_ns=? WHERE "
+               "execution_id=? AND state='valid'")
+        args: list = [reason, now_ns(), execution_id]
+        if nodes is not None:
+            nodes = list(nodes)
+            if not nodes:
+                return 0
+            sql += f" AND node_id IN ({','.join('?' * len(nodes))})"
+            args += nodes
+        with self.catalog.tx() as c:
+            return c.execute(sql, args).rowcount
+
+    def revoke_stale(self, reason: str) -> int:
+        """Startup: authority held by any execution that is not running is void."""
+        with self.catalog.tx() as c:
+            return c.execute(
+                "UPDATE node_authority SET state='revoked', reason=?, revoked_ns=? WHERE "
+                "state='valid'", (reason, now_ns())).rowcount
+
+
 def _row(r) -> dict | None:
     if r is None:
         return None

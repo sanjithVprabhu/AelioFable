@@ -262,12 +262,14 @@ def build_router(svc) -> APIRouter:
         except Exception as e:  # noqa: BLE001 - recorded, then re-raised for the envelope
             err = translate(e)
             # The mutation, its audit row and the completion share one
-            # transaction, which has rolled back: nothing escaped, so the same
-            # key may run again (operations.ROLLED_BACK). Work these handlers
-            # start (jobs) is dispatched only after commit.
+            # transaction, which has rolled back: nothing escaped. A server
+            # error may therefore run again under the same key
+            # (operations.ROLLED_BACK); a 4xx is a deterministic answer and is
+            # replayed. Work these handlers start (jobs) is dispatched only
+            # after commit.
             svc.ops.fail(op["operation_id"], token,
                          {"code": err.code, "message": err.message, "fields": err.fields},
-                         err.status, recovery=ROLLED_BACK)
+                         err.status, recovery=ROLLED_BACK if err.status >= 500 else None)
             raise
         return JSONResponse(body, status_code=resp.status_code)
 
