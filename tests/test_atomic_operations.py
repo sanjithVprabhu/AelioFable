@@ -277,3 +277,143 @@ def test_startup_reconciles_writes_left_started(tmp_path):
         assert reconcile_all(s2.catalog, s2.world, s2.registry)["unknown"] == 1
     finally:
         s2.shutdown()
+
+
+# -- IV03: an error after dispatch is not permission to dispatch again ------------
+#
+# Crash/failure windows around one playground message, each with an
+# independent count of real runtime executions.
+
+MSG = "Recommend headphones under $150"
+
+
+def _count_runtime(svc, fail_after=None, fail_before=False):
+    """Wrap the real runtime: count completed executions; optionally raise."""
+    original = svc.runtime.execute_or_fallback
+    done = []
+
+    def wrapped(*a, **kw):
+        if fail_before and not done:
+            raise RuntimeError("injected failure before dispatch completed")
+        out = original(*a, **kw)
+        done.append(out["status"])
+        if fail_after is not None and len(done) == fail_after:
+            raise RuntimeError("injected failure after execution completed")
+        return out
+    svc.runtime.execute_or_fallback = wrapped
+    return done
+
+
+def test_retry_after_post_execution_failure_does_not_execute_again(svc):
+    done = _count_runtime(svc, fail_after=1)
+    with pytest.raises(RuntimeError, match="injected failure"):
+        svc.send_message(None, MSG, idempotency_key="same-request")
+    first = svc.catalog.q1("SELECT * FROM operations WHERE idempotency_key='same-request'")
+    assert first["state"] == "uncertain" and first["recovery"].startswith("dispatched")
+    out = svc.send_message(None, MSG, idempotency_key="same-request")
+    assert len(done) == 1, done
+    assert out["status"] == "completed" and out.get("recovered") is True, out
+    reserved = svc.ops.get(first["operation_id"])["reserved"]
+    assert out["run_id"] == reserved["run_id"] and out["task_id"] == reserved["task_id"]
+    assert out["session_id"] == reserved["session_id"]
+    assert svc.catalog.q1("SELECT COUNT(*) n FROM runs WHERE task_id=?",
+                          (out["task_id"],))["n"] == 1
+    again = svc.send_message(None, MSG, idempotency_key="same-request")
+    assert again.get("idempotent_replay") and len(done) == 1
+
+
+def test_publication_failure_with_recorded_result_does_not_execute_again(svc):
+    done = _count_runtime(svc)
+    original = svc._publish_message
+    calls = []
+
+    def flaky(*a, **kw):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("injected failure while publishing the response")
+        return original(*a, **kw)
+    svc._publish_message = flaky
+    with pytest.raises(RuntimeError, match="publishing"):
+        svc.send_message(None, MSG, idempotency_key="publish-fails")
+    row = svc.catalog.q1("SELECT * FROM operations WHERE idempotency_key='publish-fails'")
+    assert row["state"] == "uncertain" and "result recorded" in row["recovery"]
+    out = svc.send_message(None, MSG, idempotency_key="publish-fails")
+    assert len(done) == 1 and out["status"] == "completed" and out["recovered"]
+    assert svc.catalog.q1("SELECT status FROM live_tasks WHERE task_id=?",
+                          (out["task_id"],))["status"] == "completed"
+
+
+def test_failure_before_dispatch_is_retried_with_the_same_identities(svc):
+    original = svc.resolve_task
+    calls = []
+
+    def flaky(*a, **kw):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("injected failure before dispatch")
+        return original(*a, **kw)
+    svc.resolve_task = flaky
+    done = _count_runtime(svc)
+    sess = svc.new_session()["session_id"]
+    with pytest.raises(RuntimeError, match="before dispatch"):
+        svc.send_message(sess, MSG, idempotency_key="pre-dispatch")
+    row = svc.catalog.q1("SELECT * FROM operations WHERE idempotency_key='pre-dispatch'")
+    assert row["state"] == "interrupted" and row["recovery"] == "not_dispatched"
+    out = svc.send_message(sess, MSG, idempotency_key="pre-dispatch")
+    assert len(done) == 1 and out["status"] == "completed"
+    assert out["session_id"] == sess
+
+
+def test_dispatched_without_durable_outcome_stays_uncertain(svc):
+    """No result recorded and no terminal run: report it, never re-dispatch."""
+    op, won = svc.ops.reserve("playground.message", "lost", {"session_id": None,
+                                                             "text": MSG, "options": {}},
+                              reserved={"run_id": "demo:run_missing"}, ref="demo:run_missing")
+    token = svc.ops.claim(op["operation_id"])
+    svc.ops.update_reserved(op["operation_id"], token, {"dispatched_ns": now_ns(),
+                                                        "task_id": "demo:task_missing"})
+    svc.ops.fail(op["operation_id"], token, {"message": "boom"}, 500, state="uncertain",
+                 recovery="dispatched: runtime raised before a result was recorded")
+    done = _count_runtime(svc)
+    out = svc.send_message(None, MSG, idempotency_key="lost", wait_s=0.3)
+    assert out["status"] == "uncertain" and "not re-executed" in out["reason"], out
+    assert done == []
+
+
+def test_restart_after_dispatch_recovers_from_the_run_record(tmp_path):
+    ws = str(tmp_path / "ws")
+    s = Services(ws, demo=True, latency_scale=0, job_workers=1)
+    try:
+        out = s.send_message(None, MSG, idempotency_key="crashy")
+        oid = out["operation_id"]
+        # Simulate a process that died after the run but before publication.
+        with s.catalog.tx() as c:
+            c.execute("UPDATE operations SET state='running', response=NULL, "
+                      "reserved=json_remove(reserved, '$.outcome'), finished_ns=NULL "
+                      "WHERE operation_id=?", (oid,))
+    finally:
+        s.shutdown()
+    s = Services(ws, demo=True, latency_scale=0, job_workers=1)
+    try:
+        assert s.ops.get(oid)["state"] == "uncertain"
+        done = _count_runtime(s)
+        again = s.send_message(None, MSG, idempotency_key="crashy")
+        assert done == [] and again["recovered"] and again["run_id"] == out["run_id"]
+        assert again["status"] == out["status"]
+    finally:
+        s.shutdown()
+
+
+def test_api_metadata_rollback_is_retryable(svc):
+    """A metadata-only mutation whose transaction rolled back may run again."""
+    from aelio.operations import ROLLED_BACK
+    op, won = svc.ops.reserve("families.create", "k1", {"x": 1})
+    token = svc.ops.claim(op["operation_id"])
+    svc.ops.fail(op["operation_id"], token, {"message": "db busy"}, 500, recovery=ROLLED_BACK)
+    again, won = svc.ops.reserve("families.create", "k1", {"x": 1})
+    assert won and again["operation_id"] == op["operation_id"] and again["state"] == "pending"
+    op2, _ = svc.ops.reserve("families.create", "k2", {"x": 1})
+    t2 = svc.ops.claim(op2["operation_id"])
+    svc.ops.fail(op2["operation_id"], t2, {"message": "?"}, 500)   # no recovery proof
+    same, won = svc.ops.reserve("families.create", "k2", {"x": 1})
+    assert not won and same["state"] == "failed", "an error status alone never reopens"

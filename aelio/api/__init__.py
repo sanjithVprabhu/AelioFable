@@ -16,7 +16,7 @@ from ..search import SearchError
 from ..snapshots import SnapshotError
 from ..catalog import loads
 from ..families import RevisionConflict
-from ..operations import IdempotencyConflict
+from ..operations import ROLLED_BACK, IdempotencyConflict
 from .. import workflows as wfmod
 from .. import families as fammod
 
@@ -261,9 +261,13 @@ def build_router(svc) -> APIRouter:
                 svc.ops.complete(op["operation_id"], token, body, resp.status_code, conn=c)
         except Exception as e:  # noqa: BLE001 - recorded, then re-raised for the envelope
             err = translate(e)
+            # The mutation, its audit row and the completion share one
+            # transaction, which has rolled back: nothing escaped, so the same
+            # key may run again (operations.ROLLED_BACK). Work these handlers
+            # start (jobs) is dispatched only after commit.
             svc.ops.fail(op["operation_id"], token,
                          {"code": err.code, "message": err.message, "fields": err.fields},
-                         err.status)
+                         err.status, recovery=ROLLED_BACK)
             raise
         return JSONResponse(body, status_code=resp.status_code)
 

@@ -30,7 +30,7 @@ from .demo.tools import registry as demo_registry
 from .demo.world import World
 from .ingest import Ingestor
 from .jobs import JobManager
-from .operations import Fenced, Operations
+from .operations import DISPATCHED, Fenced, Operations
 from .otlp import DirectSink, Tracer
 from .policycore import is_missing_scope
 from .executions import RevisionConflict
@@ -331,10 +331,16 @@ class Services:
                                    ref=run_id)
         token = self.ops.claim(op["operation_id"]) if won else None
         if token is None:
-            return self._message_from_op(self.ops.wait(op["operation_id"], wait_s))
+            current = self.ops.wait(op["operation_id"], wait_s)
+            if current["state"] == "uncertain":
+                return self._recover_message(current, wait_s)
+            return self._message_from_op(current)
         run_id = op["reserved"]["run_id"]
         try:
-            session_id = session_id or self.new_session()["session_id"]
+            # A reopened (never-dispatched) operation keeps its reserved
+            # identities, so a resend cannot wrap the same run in a new session.
+            session_id = session_id or op["reserved"].get("session_id") or \
+                self.new_session()["session_id"]
             world = self.world
             for f in FAULTS:
                 if options.get("faults", {}).get(f):
@@ -443,6 +449,47 @@ class Services:
         extra.update(execution_id=claimed["execution_id"], resumed_at=claimed["resume_node"])
         return claimed, None, task_id, family, {**req, **merged}, seq, True
 
+    def _recover_message(self, op: dict, wait_s: float) -> dict:
+        """Publish the outcome of a dispatched message without running it again.
+
+        Evidence, in order: the outcome the worker recorded when the runtime
+        returned; otherwise the run's own durable record once it is terminal.
+        With neither, the operation stays `uncertain` — the agent is never
+        re-dispatched on a guess."""
+        token = self.ops.reclaim_for_publication(op["operation_id"])
+        if token is None:
+            return self._message_from_op(self.ops.wait(op["operation_id"], wait_s))
+        r = op["reserved"]
+        out = r.get("outcome")
+        if out is None and r.get("dispatched_ns"):
+            deadline = time.monotonic() + max(0.0, wait_s)
+            while out is None:
+                row = self.catalog.q1("SELECT * FROM runs WHERE run_id=?", (r.get("run_id"),))
+                if row is not None and row["status"] not in ("running",):
+                    out = {"status": row["status"], "reason": row["completion_reason"],
+                           "result": loads(row["result"]) if row["result"] else None,
+                           "mode": row["mode"], "model_calls": row["model_calls"],
+                           "tool_attempts": row["tool_attempts"],
+                           "blocked": row["blocked_calls"],
+                           "workflow_id": row["workflow_id"],
+                           "workflow_version": row["workflow_version"],
+                           "fallback_reason": row["fallback_reason"],
+                           "recovered_from": "run_record"}
+                    break
+                if time.monotonic() >= deadline:
+                    break
+                time.sleep(0.05)
+        if out is None or not r.get("task_id"):
+            why = f"{DISPATCHED}: no durable outcome recorded for {r.get('run_id')}; " \
+                  "not re-executed"
+            self.ops.fail(op["operation_id"], token, {"message": why}, 500, state="uncertain",
+                          recovery=why)
+            return self._message_from_op(self.ops.get(op["operation_id"]))
+        extra = {**(r.get("extra") or {}), "recovered": True}
+        return self._publish_message((op["operation_id"], token), r.get("session_id"),
+                                     r["task_id"], r["run_id"], r.get("family"),
+                                     r.get("seq"), r.get("request") or {}, out, extra)
+
     def _message_from_op(self, op: dict) -> dict:
         base = {"operation_id": op["operation_id"], "poll": op["poll"],
                 "run_id": op["reserved"].get("run_id"), "task_id": op["reserved"].get("task_id"),
@@ -459,6 +506,38 @@ class Services:
         if op["state"] in ("interrupted", "uncertain"):
             return {**base, "status": op["state"], "reason": op["recovery"]}
         return {**base, "status": "running", "operation_state": op["state"]}
+
+    def _publish_message(self, op, session_id, task_id, run_id, family, seq, req, out,
+                         extra) -> dict:
+        """Write the live task and complete the operation from one run outcome."""
+        res = out.get("result") or {}
+        pending = (res.get("clarification_fields") if isinstance(res, dict) else None) or []
+        response = {
+            "session_id": session_id, "task_id": task_id, "run_id": run_id,
+            "family": family, "status": out["status"], "reason": out.get("reason"),
+            "answer_text": res.get("answer_text") if isinstance(res, dict) else None,
+            "result": res, "route": out.get("route"), "mode": out.get("mode"),
+            "model_calls": out.get("model_calls"), "tool_attempts": out.get("tool_attempts"),
+            "blocked": out.get("blocked"), "workflow_id": out.get("workflow_id"),
+            "workflow_version": out.get("workflow_version"),
+            "fallback_reason": out.get("fallback_reason"), "fixture": True,
+            "export_failures": out.get("export_failures"), "run_seq": seq,
+            "execution_id": out.get("execution_id"),
+            "execution_revision": out.get("execution_revision"),
+            "execution_state": out.get("execution_state"), "pending": out.get("pending"),
+            "budget": out.get("budget"), **(extra or {})}
+        if op:
+            response["operation_id"] = op[0]
+        with self.catalog.tx() as c:
+            c.execute("INSERT INTO live_tasks VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(task_id) "
+                      "DO UPDATE SET status=excluded.status, request=excluded.request, "
+                      "pending=excluded.pending, run_seq=excluded.run_seq, "
+                      "updated_ns=excluded.updated_ns",
+                      (task_id, session_id, family, out["status"], dumps(req),
+                       dumps(pending), seq, now_ns()))
+            if op:
+                self.ops.complete(op[0], op[1], response, 200, conn=c)
+        return response
 
     def _run_task(self, session_id, task_id, run_id, seq, family, req, text, strategy, options,
                   world, wait_s=20.0, latency_scale=1.0, source="demo", profile=None, sink=None,
@@ -485,46 +564,35 @@ class Services:
         done = threading.Event()
 
         def finish(out) -> dict:
-            res = out.get("result") or {}
-            pending = (res.get("clarification_fields") if isinstance(res, dict) else None) or []
-            response = {
-                "session_id": session_id, "task_id": task_id, "run_id": run_id,
-                "family": family, "status": out["status"], "reason": out.get("reason"),
-                "answer_text": res.get("answer_text") if isinstance(res, dict) else None,
-                "result": res, "route": out.get("route"), "mode": out.get("mode"),
-                "model_calls": out.get("model_calls"), "tool_attempts": out.get("tool_attempts"),
-                "blocked": out.get("blocked"), "workflow_id": out.get("workflow_id"),
-                "workflow_version": out.get("workflow_version"),
-                "fallback_reason": out.get("fallback_reason"), "fixture": True,
-                "export_failures": out.get("export_failures"), "run_seq": seq,
-                "execution_id": out.get("execution_id"),
-                "execution_revision": out.get("execution_revision"),
-                "execution_state": out.get("execution_state"), "pending": out.get("pending"),
-                "budget": out.get("budget"), **(extra or {})}
-            if op:
-                response["operation_id"] = op[0]
-            with self.catalog.tx() as c:
-                c.execute("INSERT INTO live_tasks VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(task_id) "
-                          "DO UPDATE SET status=excluded.status, request=excluded.request, "
-                          "pending=excluded.pending, run_seq=excluded.run_seq, "
-                          "updated_ns=excluded.updated_ns",
-                          (task_id, session_id, family, out["status"], dumps(req),
-                           dumps(pending), seq, now_ns()))
-                if op:
-                    self.ops.complete(op[0], op[1], response, 200, conn=c)
-            return response
+            return self._publish_message(op, session_id, task_id, run_id, family, seq, req,
+                                         out, extra)
 
         def go():
+            out = None
             try:
+                if op:
+                    # Durable milestone before any agent/tool/model work: from
+                    # here on a failure is not proof that nothing ran (IV03).
+                    self.ops.update_reserved(op[0], op[1], {
+                        "dispatched_ns": now_ns(), "session_id": session_id,
+                        "task_id": task_id, "family": family, "seq": seq,
+                        "request": req, "extra": extra or {}})
                 out = self.runtime.execute_or_fallback(
                     task_context=tc, input_data=req,
                     agent_fallback=self._adapter(family, strategy, options))
+                if op:
+                    self.ops.update_reserved(op[0], op[1], {"outcome": out})
                 box["response"] = finish(out)
             except Exception as e:  # noqa: BLE001 - surfaced to the caller below
                 box["error"] = f"{type(e).__name__}: {e}"
                 if op:
+                    recorded = out is not None
                     try:
-                        self.ops.fail(op[0], op[1], {"message": box["error"]}, 500)
+                        self.ops.fail(op[0], op[1], {"message": box["error"]}, 500,
+                                      state="uncertain",
+                                      recovery=f"{DISPATCHED}: " + (
+                                          "result recorded; publication failed" if recorded
+                                          else "runtime raised before a result was recorded"))
                     except Fenced:
                         pass
             finally:

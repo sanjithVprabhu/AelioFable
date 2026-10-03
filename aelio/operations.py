@@ -7,6 +7,14 @@ same key and request gets the same operation back (finished response, or
 202 + polling), and a different request under the same key is a 409.
 
 States: pending -> running -> succeeded | failed | interrupted | uncertain.
+
+Recovery (IV03): a finished row may be reopened for the same key only when its
+`recovery` proves no work escaped — `not_dispatched` (failed before dispatch)
+or `rolled_back` (a metadata-only mutation whose transaction rolled back). A
+row that dispatched work ends `uncertain` with `recovery = dispatched` unless
+its result was recorded; a retry then publishes the recorded or durably
+reconstructed outcome under a fresh claim (`reclaim_for_publication`) and
+never runs the work again. HTTP status is not a replay-safety signal.
 Terminal writes compare the claim token, so a worker that lost ownership
 (recovery or a re-claim) cannot publish a result. Nothing here holds a
 database transaction while work runs; callers that mutate only metadata can
@@ -31,7 +39,14 @@ TERMINAL = ("succeeded", "failed", "interrupted", "uncertain")
 RETENTION_DAYS = 30
 TRANSITIONS = {"pending": ("running", "interrupted"),
                "running": ("succeeded", "failed", "interrupted", "uncertain"),
-               "interrupted": ("pending",), "failed": ("pending",)}
+               "interrupted": ("pending",), "failed": ("pending",),
+               "uncertain": ("running",)}
+#: Recovery labels that prove no work escaped, so the same key may run again.
+NOT_DISPATCHED = "not_dispatched"
+ROLLED_BACK = "rolled_back"
+REOPENABLE = (NOT_DISPATCHED, ROLLED_BACK)
+#: The operation dispatched work; its outcome must come from durable evidence.
+DISPATCHED = "dispatched"
 
 
 class IdempotencyConflict(Exception):
@@ -86,8 +101,11 @@ class Operations:
                             (scope, key)).fetchone()
             if row["request_hash"] != h:
                 raise IdempotencyConflict(op_dict(row))
-            retry = (row["state"] == "interrupted" and row["recovery"] == "not_dispatched") or \
-                (row["state"] == "failed" and (row["http_status"] or 0) >= 500)
+            # Reopen only on proof that no work escaped: never dispatched, or a
+            # metadata-only mutation whose transaction rolled back. An error
+            # status alone says nothing about whether the work already ran.
+            retry = row["state"] in ("interrupted", "failed") and \
+                row["recovery"] in REOPENABLE
             if retry:
                 c.execute("UPDATE operations SET state='pending', claim_token=NULL, "
                           "recovery=NULL, response=NULL, error=NULL, http_status=NULL, "
@@ -103,6 +121,18 @@ class Operations:
             cur = c.execute("UPDATE operations SET state='running', claim_token=?, "
                             "claim_count=claim_count+1, updated_ns=? WHERE operation_id=? AND "
                             "state='pending'", (token, now_ns(), operation_id))
+        return token if cur.rowcount else None
+
+    def reclaim_for_publication(self, operation_id: str) -> str | None:
+        """Take ownership of an `uncertain` operation to publish its recorded outcome.
+
+        Only the publication step runs under the new token; callers must not
+        dispatch the original work again. The previous token is fenced."""
+        token = secrets.token_hex(12)
+        with self.catalog.tx() as c:
+            cur = c.execute("UPDATE operations SET state='running', claim_token=?, "
+                            "claim_count=claim_count+1, updated_ns=? WHERE operation_id=? AND "
+                            "state='uncertain'", (token, now_ns(), operation_id))
         return token if cur.rowcount else None
 
     def update_reserved(self, operation_id: str, token: str, reserved: dict,
@@ -169,11 +199,22 @@ class Operations:
             a = c.execute("UPDATE operations SET state='interrupted', recovery='not_dispatched',"
                           " claim_token=NULL, finished_ns=?, updated_ns=? WHERE state='pending'",
                           (now, now)).rowcount
+            # Running rows that recorded a dispatch milestone may have done
+            # their work: `uncertain`, so a retry publishes durable evidence
+            # instead of re-running. Without the milestone the work never
+            # started.
+            d = c.execute("UPDATE operations SET state='uncertain', claim_token=NULL, "
+                          "recovery=?, finished_ns=?, updated_ns=? WHERE state='running' AND "
+                          "json_extract(reserved, '$.dispatched_ns') IS NOT NULL",
+                          (f"{DISPATCHED}: process stopped after dispatch", now, now)).rowcount
+            u = c.execute("UPDATE operations SET state='interrupted', recovery=?, "
+                          "claim_token=NULL, finished_ns=?, updated_ns=? WHERE state='running' "
+                          "AND scope='playground.message'", (NOT_DISPATCHED, now, now)).rowcount
             b = c.execute("UPDATE operations SET state='interrupted', claim_token=NULL, "
                           "recovery='process stopped while running; see reserved entities for "
                           "the recovered outcome', finished_ns=?, updated_ns=? "
                           "WHERE state='running'", (now, now)).rowcount
-        return {"not_dispatched": a, "interrupted_running": b}
+        return {"not_dispatched": a + u, "dispatched_uncertain": d, "interrupted_running": b}
 
     def purge(self, now: int | None = None) -> int:
         cutoff = (now or now_ns()) - RETENTION_DAYS * 86400 * 10**9
