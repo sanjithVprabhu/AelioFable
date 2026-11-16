@@ -140,11 +140,27 @@ eligibility, limits, start, nodes`.
   attempt. The effective count is min(node, registry maximum), applied only to retryable error
   classes and only while budget remains. Side-effecting tools are retried only with an
   idempotency key and a status lookup.
-- Timeouts: the effective timeout is min(tool or provider timeout, node `timeout_ms`, remaining
-  deadline). Read tools run in a bounded worker. On timeout the worker thread is abandoned, not
-  killed, and its late result is discarded. Tools registered with `isolation: process` run in a
-  killable worker process and are terminated. Local fixture writes run in the caller. A
-  timed-out write is `uncertain`.
+- Timeouts (IV02, 2026-10-03): the effective timeout is min(tool or provider timeout, node
+  `timeout_ms`, remaining deadline), and it also bounds waiting for the task/resource lock
+  (`lock_timeout`, not dispatched). Isolation is explicit and never changed silently:
+  - `thread` (default, reads and writes): a bounded worker. Work still queued at the deadline
+    is cancelled and never runs (`not_started`). A running call is abandoned, not killed. A
+    timed-out read is a retryable `timeout`. A timed-out write is `uncertain`, is never
+    retried, and its eventual outcome is recorded on the receipt (`reconciled = "late: …"`). A
+    late commit is published revoked, so it never authorises anything and the timed-out
+    workflow stays timed out.
+  - `cooperative` (local transactional writes; the fixture refund): runs in the caller with
+    the attempt's deadline published through `tools.check_deadline()` / `remaining_s()`. The
+    refund bounds its SQLite busy wait by the remaining time and checks the deadline before
+    its INSERT, so `deadline` means nothing was written. Once committed, it succeeded.
+  - `process` (pure reads): a killable worker, terminated on timeout.
+  - `inline` (reads only): no bound. Registering a side-effecting tool `inline` is rejected
+    with an actionable error before anything runs.
+  `ToolSpec.public()` reports `bounded_wait`, `hard_timeout` and
+  `deadline_checked_before_effect`. Shutdown is bounded: queued jobs and tool work are
+  cancelled, running jobs get `timeout_s` (default 10 s) and are then recorded `interrupted`
+  (a job that finishes later cannot overwrite that), and abandoned tool calls are not waited
+  for. `Services.shutdown()` returns what was still running.
 
 Workflow executions (`workflow_executions`, `aelio/executions.py`). Each workflow attempt at a
 task gets an execution id (`wfx_…`), separate from the task id and run ids. It pins the
