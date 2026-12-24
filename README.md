@@ -47,6 +47,12 @@ shows the run counts, explicit outcomes, rule violations, path stability and
 known model spend. Its spend number is a gross historical upper bound, not a
 savings forecast. Nothing in this report is an executable or approved flow.
 
+The next verification primitive, `aelio.static_rule_proof.prove`, checks
+declared precedence, prohibition and repeat-count rules against every path of
+a validated serial workflow, including error exits. It returns *unproven* for
+parallel work and dynamic rules. It is not connected to activation yet and does
+not replace the runtime gate.
+
 You get: a variant table (thousands of runs collapsed into a few dozen paths,
 ranked by attributed spend), a ranked findings list (loop tax, context growth,
 expensive tails, wasted spend), and a divergence report — the rules you
