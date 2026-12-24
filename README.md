@@ -53,6 +53,13 @@ a validated serial workflow, including error exits. It returns *unproven* for
 parallel work and dynamic rules. It is not connected to activation yet and does
 not replace the runtime gate.
 
+`aelio.sage.Sage` is a local SQLite prototype for committed claims, source
+support, versioned belief thresholds, retraction and decision invalidation. A
+fact stays unknown until its producing run is confirmed. Source withdrawal
+invalidates decisions tied to facts that lose acceptance. The service is not
+yet wired to the router or gate; the execution commit fence and dispatch-time
+revision check remain required before Sage can authorize live actions.
+
 You get: a variant table (thousands of runs collapsed into a few dozen paths,
 ranked by attributed spend), a ranked findings list (loop tax, context growth,
 expensive tails, wasted spend), and a divergence report — the rules you
