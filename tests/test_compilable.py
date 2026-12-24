@@ -9,6 +9,7 @@ from aelio.compilable import opportunities, report
 from aelio.constraints import Rule, RuleResult
 from aelio.divergence import DivergenceReport
 from aelio.events import Case
+from aelio.report import render
 from aelio.synth import generate, write_otlp
 from aelio.variants import variant_table
 
@@ -86,13 +87,28 @@ def test_cli_writes_compilation_opportunities_on_cp1252_console(tmp_path, monkey
     generated, _ = generate(40, seed=42)
     write_otlp(generated, str(traces))
     out = tmp_path / "opportunities.json"
+    page = tmp_path / "report.html"
     console_bytes = io.BytesIO()
     console = io.TextIOWrapper(console_bytes, encoding="cp1252")
     monkeypatch.setattr(sys, "stdout", console)
-    assert main(["analyze", str(traces), "--opportunities", str(out)]) == 0
+    assert main(["analyze", str(traces), "--opportunities", str(out),
+                 "--report", str(page)]) == 0
     console.flush()
     assert b"compilation opportunities" in console_bytes.getvalue()
     doc = json.loads(out.read_text(encoding="utf-8"))
     assert doc["kind"] == "compilation_opportunities"
     assert doc["paths"]
     assert all("no rule file supplied" in p["blockers"] for p in doc["paths"])
+    assert "Compilation opportunities" in page.read_text(encoding="utf-8")
+
+
+def test_static_report_shows_evidence_shortlist_without_approving_it():
+    cs = cases()
+    cs[0].path = ("<script>",)
+    cs[0].raw_path = ("<script>",)
+    rows = variant_table(cs)
+    html = render(cs, rows, [], opportunities=report(cs, rows, clean_divergence()))
+    assert "Compilation opportunities" in html
+    assert "Review is not approval" in html
+    assert "&lt;script&gt;" in html
+    assert '<span class="pathchip"><script></span>' not in html

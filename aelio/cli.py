@@ -277,7 +277,8 @@ def _cmd_analyze(args) -> int:
             print(f"  VIOLATED {rr.rule.id}: {rr.rule.describe()} "
                   f"({len(rr.violations):,} of {rr.applicable:,} cases)")
 
-    if args.opportunities:
+    compilation = None
+    if args.opportunities or args.report:
         from .compilable import report as compilation_report
         from .constraints import evaluate
         from .divergence import DivergenceReport
@@ -287,15 +288,18 @@ def _cmd_analyze(args) -> int:
         run_rows = variant_table(run_cases, sort="spend")
         run_divergence = (DivergenceReport(declared=evaluate(declared, run_cases))
                           if args.spec else None)
-        with open(args.opportunities, "w", encoding="utf-8") as f:
-            json.dump(compilation_report(run_cases, run_rows, run_divergence), f, indent=2)
-            f.write("\n")
-        print(f"compilation opportunities -> {args.opportunities}")
+        compilation = compilation_report(run_cases, run_rows, run_divergence)
+        if args.opportunities:
+            with open(args.opportunities, "w", encoding="utf-8") as f:
+                json.dump(compilation, f, indent=2)
+                f.write("\n")
+            print(f"compilation opportunities -> {args.opportunities}")
 
     if args.report:
         html = render(cases, rows, findings, quality, divergence,
-                      title=args.title or f"Aelio report — {args.folder}", top=args.top)
-        with open(args.report, "w") as f:
+                      title=args.title or f"Aelio report — {args.folder}", top=args.top,
+                      opportunities=compilation)
+        with open(args.report, "w", encoding="utf-8") as f:
             f.write(html)
         print(f"report -> {args.report}")
     if args.dashboard:
