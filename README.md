@@ -37,9 +37,15 @@ pip install -e .
 aelio generate --out demo -n 2000          # synthetic support-agent traces
 aelio analyze demo \
   --spec constraints_schema/support-agent.yaml \
-  --report report.html
+  --report report.html \
+  --opportunities opportunities.json
 open report.html
 ```
+
+`opportunities.json` ranks observed request paths for possible compilation. It
+shows the run counts, explicit outcomes, rule violations, path stability and
+known model spend. Its spend number is a gross historical upper bound, not a
+savings forecast. Nothing in this report is an executable or approved flow.
 
 You get: a variant table (thousands of runs collapsed into a few dozen paths,
 ranked by attributed spend), a ranked findings list (loop tax, context growth,

@@ -263,6 +263,10 @@ def _cmd_analyze(args) -> int:
     print(f"{len(cases):,} cases -> {len(rows)} variants")
     for r in rows[: args.top]:
         path = " > ".join(r.path) if r.path else "(no tool calls)"
+        # The loop marker is useful in reports, but Windows cp1252 terminals
+        # cannot encode it. Keep CLI export usable on those consoles.
+        encoding = sys.stdout.encoding or "utf-8"
+        path = path.encode(encoding, errors="backslashreplace").decode(encoding)
         spend = "unknown" if not r.spend_known else f"${r.spend:,.2f}"
         print(f"  {r.variant_id:>4}  n={r.n:<6,} {r.share:>6.1%}  spend={spend:<12} {path}")
     print(f"findings: {len(findings)}")
@@ -272,6 +276,21 @@ def _cmd_analyze(args) -> int:
         for rr in divergence.violated_rules:
             print(f"  VIOLATED {rr.rule.id}: {rr.rule.describe()} "
                   f"({len(rr.violations):,} of {rr.applicable:,} cases)")
+
+    if args.opportunities:
+        from .compilable import report as compilation_report
+        from .constraints import evaluate
+        from .divergence import DivergenceReport
+        # One user request is the unit of a compilation candidate. Keep the
+        # legacy session analysis above unchanged for its existing consumers.
+        run_cases = abstract(events, unit="run")
+        run_rows = variant_table(run_cases, sort="spend")
+        run_divergence = (DivergenceReport(declared=evaluate(declared, run_cases))
+                          if args.spec else None)
+        with open(args.opportunities, "w", encoding="utf-8") as f:
+            json.dump(compilation_report(run_cases, run_rows, run_divergence), f, indent=2)
+            f.write("\n")
+        print(f"compilation opportunities -> {args.opportunities}")
 
     if args.report:
         html = render(cases, rows, findings, quality, divergence,
@@ -405,6 +424,7 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--spec", help="constraints YAML for a divergence report")
     a.add_argument("--report", help="write a static HTML report here")
     a.add_argument("--dashboard", help="write the multi-view HTML console here")
+    a.add_argument("--opportunities", help="write evidence-only compilation paths as JSON")
     a.add_argument("--title", help="title for the HTML report or console")
     a.add_argument("--subtitle", help="subtitle chip shown in the console header")
     a.add_argument("--xes", help="export the event log as XES here")
