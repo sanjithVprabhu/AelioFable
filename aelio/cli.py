@@ -288,7 +288,19 @@ def _cmd_analyze(args) -> int:
         run_rows = variant_table(run_cases, sort="spend")
         run_divergence = (DivergenceReport(declared=evaluate(declared, run_cases))
                           if args.spec else None)
-        compilation = compilation_report(run_cases, run_rows, run_divergence)
+        sphere_store = args.spheres_store or (args.folder if _is_store(args.folder) else None)
+        sphere_members, sphere_labels = [], {}
+        if sphere_store:
+            from .spheres import load_members, load_spheres
+            try:
+                sphere_labels = {s.sphere_id: s.label for s in load_spheres(sphere_store)}
+                sphere_members = load_members(sphere_store)
+            except (OSError, ValueError, KeyError, TypeError) as e:
+                print(f"error: ask spheres: {e}", file=sys.stderr)
+                return 2
+        compilation = compilation_report(run_cases, run_rows, run_divergence,
+                                         sphere_members=sphere_members,
+                                         sphere_labels=sphere_labels)
         if args.opportunities:
             with open(args.opportunities, "w", encoding="utf-8") as f:
                 json.dump(compilation, f, indent=2)
@@ -429,6 +441,8 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--report", help="write a static HTML report here")
     a.add_argument("--dashboard", help="write the multi-view HTML console here")
     a.add_argument("--opportunities", help="write evidence-only compilation paths as JSON")
+    a.add_argument("--spheres-store", help="store with operator-named ask sphere sidecars; "
+                   "only unique manual memberships are used")
     a.add_argument("--title", help="title for the HTML report or console")
     a.add_argument("--subtitle", help="subtitle chip shown in the console header")
     a.add_argument("--xes", help="export the event log as XES here")

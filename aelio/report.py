@@ -227,6 +227,32 @@ def render(cases: list[Case], rows: list[VariantRow], findings: list[Finding],
             h.append("<tr><td colspan='5'>No paths observed.</td></tr>")
         h.append("</table></div>")
 
+        asks = opportunities.get("asks", [])
+        h.append("<h2>Requests and their paths</h2>")
+        h.append("<p class='sub'>Opaque ask IDs are local to this report. Exact repeats use "
+                 "identical captured requests, not inferred intent. A0 is unknown. Prompt "
+                 "bodies and hashes are not exported.</p>")
+        h.append("<div class='scroll'><table><tr><th>Ask</th><th>Basis</th>"
+                 "<th class='r'>Runs</th><th class='r'>Share</th><th>Observed path</th>"
+                 "<th>Evidence</th></tr>")
+        for ask in asks[:top]:
+            label = ask.get("operator_label")
+            name = escape(ask["ask_id"])
+            if label:
+                name += f"<br>{escape(label)}"
+            for path in ask["paths"][:3]:
+                gaps = "; ".join(path["blockers"]) if path["blockers"] else "review evidence"
+                h.append(f"<tr><td><b>{name}</b></td><td>{escape(ask['basis'])}</td>"
+                         f"<td class='r'>{ask['observed_runs']:,}</td>"
+                         f"<td class='r'>{ask['share']:.1%}</td>"
+                         f"<td>{_path_html(path['path'])}</td>"
+                         f"<td>{escape(path['status'])}: {escape(gaps)}</td></tr>")
+        if len(asks) > top:
+            h.append(f"<tr><td colspan='6'>+ {len(asks) - top} more asks in JSON export</td></tr>")
+        if not asks:
+            h.append("<tr><td colspan='6'>No requests observed.</td></tr>")
+        h.append("</table></div>")
+
     h.append("<h2>Findings</h2>")
     if not findings:
         h.append("<p class='sub'>No findings fired on this log.</p>")

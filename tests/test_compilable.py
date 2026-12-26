@@ -8,8 +8,9 @@ from aelio.cli import main
 from aelio.compilable import opportunities, report
 from aelio.constraints import Rule, RuleResult
 from aelio.divergence import DivergenceReport
-from aelio.events import Case
+from aelio.events import Case, Event
 from aelio.report import render
+from aelio.spheres import AskSphere, save_members, save_spheres
 from aelio.synth import generate, write_otlp
 from aelio.variants import variant_table
 
@@ -112,3 +113,72 @@ def test_static_report_shows_evidence_shortlist_without_approving_it():
     assert "Review is not approval" in html
     assert "&lt;script&gt;" in html
     assert '<span class="pathchip"><script></span>' not in html
+
+
+def test_exact_asks_group_without_exporting_prompt_or_hash():
+    cs = cases(21)
+    secret = "Refund order 1234 for alice@example.com"
+    for c in cs[:20]:
+        c.events = [Event(c.case_id, "prompt", "prompt:user", 1, message=secret,
+                          content_hash="guessable-hash")]
+    cs[20].events = [Event(cs[20].case_id, "prompt", "prompt:user", 1,
+                           message="Different request")]
+    doc = report(cs, variant_table(cs), clean_divergence())
+    encoded = json.dumps(doc)
+    assert secret not in encoded
+    assert "alice@example.com" not in encoded
+    assert "guessable-hash" not in encoded
+    assert [(a["ask_id"], a["observed_runs"], a["basis"]) for a in doc["asks"]] == [
+        ("A1", 20, "exact_prompt"), ("A2", 1, "exact_prompt")]
+    assert doc["asks"][0]["paths"][0]["status"] == "review"
+
+
+def test_unknown_or_ambiguous_ask_stays_blocked():
+    cs = cases(2)
+    cs[0].events = [Event(cs[0].case_id, "prompt", "prompt:user", 1,
+                          message="First private request"),
+                    Event(cs[0].case_id, "prompt", "prompt:user", 2,
+                          message="Second private request")]
+    doc = report(cs, variant_table(cs), clean_divergence())
+    assert len(doc["asks"]) == 1
+    assert doc["asks"][0]["ask_id"] == "A0"
+    assert doc["asks"][0]["paths"][0]["status"] == "needs_evidence"
+    assert "ask identity unavailable or ambiguous" in doc["asks"][0]["paths"][0]["blockers"]
+
+
+def test_unique_manual_sphere_uses_saved_label_and_escapes_html():
+    cs = cases(2)
+    cs[0].events = [Event(cs[0].case_id, "prompt", "prompt:user", 1,
+                          message="Customer private message")]
+    members = [{"turn_key": "trace-0", "sphere_id": "s1", "source": "manual"},
+               {"turn_key": "trace-1", "sphere_id": "s1", "source": "manual"}]
+    doc = report(cs, variant_table(cs), clean_divergence(),
+                 sphere_members=members, sphere_labels={"s1": "<b>Order help</b>"})
+    assert doc["asks"][0]["basis"] == "manual_sphere"
+    assert doc["asks"][0]["operator_label"] == "<b>Order help</b>"
+    html = render(cs, variant_table(cs), [], opportunities=doc)
+    assert "&lt;b&gt;Order help&lt;/b&gt;" in html
+    assert "Customer private message" not in html
+    assert "<b>Order help</b>" not in html
+
+
+def test_cli_reads_only_explicit_manual_sphere_membership(tmp_path):
+    traces = tmp_path / "traces"
+    generated, _ = generate(3, seed=1)
+    write_otlp(generated, str(traces))
+    store = str(tmp_path / "events.parquet")
+    save_spheres(store, [AskSphere("s1", "Saved support ask", "manual", [1.0], 0.2)])
+    from aelio.convert import read_folder
+    from aelio.events import abstract
+    first_case = abstract(read_folder(str(traces)).events, unit="run")[0].case_id
+    save_members(store, [
+        {"sphere_id": "s1", "turn_key": first_case, "source": "manual"},
+        {"sphere_id": "s1", "turn_key": "not-a-case", "source": "centroid"},
+    ])
+    out = tmp_path / "asks.json"
+    assert main(["analyze", str(traces), "--spheres-store", store,
+                 "--opportunities", str(out)]) == 0
+    asks = json.loads(out.read_text(encoding="utf-8"))["asks"]
+    assert [(a["ask_id"], a["basis"], a["observed_runs"]) for a in asks] == [
+        ("A0", "unknown", 2), ("A1", "manual_sphere", 1)]
+    assert asks[1]["operator_label"] == "Saved support ask"

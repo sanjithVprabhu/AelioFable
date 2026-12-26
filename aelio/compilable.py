@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 
 from .events import Case
-from .variants import VariantRow
+from .variants import VariantRow, variant_table
 
 
 @dataclass
@@ -88,7 +88,67 @@ def opportunities(cases: list[Case], rows: list[VariantRow], divergence=None,
         -o.estimated_population, o.variant_id))
 
 
-def report(cases: list[Case], rows: list[VariantRow], divergence=None) -> dict:
+def _ask_groups(cases: list[Case], divergence, sphere_members: list[dict],
+                sphere_labels: dict[str, str]) -> list[dict]:
+    """Group only identical captured asks or explicit operator memberships.
+
+    The prompt text is an in-memory key. The export gets per-report ordinal IDs,
+    never prompt content or a guessable hash. A run with no single captured
+    user prompt and no unique manual sphere assignment stays unknown.
+    """
+    memberships: dict[str, set[str]] = {}
+    for member in sphere_members:
+        if not isinstance(member, dict):
+            continue
+        sid, key = member.get("sphere_id"), member.get("turn_key")
+        if (member.get("source") == "manual" and isinstance(sid, str) and
+                sid in sphere_labels and isinstance(key, str) and key):
+            memberships.setdefault(key, set()).add(sid)
+
+    grouped: dict[tuple, list[Case]] = {}
+    for case in cases:
+        assigned = memberships.get(case.case_id, set())
+        if len(assigned) == 1:
+            key = ("manual_sphere", next(iter(assigned)))
+        elif len(assigned) > 1:
+            key = ("unknown",)
+        else:
+            prompts = [e.message for e in case.events
+                       if e.kind == "prompt" and e.activity == "prompt:user"]
+            key = (("exact_prompt", prompts[0]) if len(prompts) == 1 and
+                   isinstance(prompts[0], str) and prompts[0].strip() else ("unknown",))
+        grouped.setdefault(key, []).append(case)
+
+    known = [(key, members) for key, members in grouped.items() if key[0] != "unknown"]
+    known.sort(key=lambda item: (-sum(c.weight for c in item[1]),
+                                 min(c.case_id for c in item[1])))
+    ordered = [("A0", ("unknown",), grouped[("unknown",)])] \
+        if ("unknown",) in grouped else []
+    ordered.extend((f"A{i}", key, members)
+                   for i, (key, members) in enumerate(known, 1))
+    total_weight = sum(c.weight for c in cases) or 1.0
+    result = []
+    for ask_id, key, members in ordered:
+        paths = opportunities(members, variant_table(members), divergence)
+        if key[0] == "unknown":
+            for path in paths:
+                path.blockers.append("ask identity unavailable or ambiguous")
+                path.status = "needs_evidence"
+        population = sum(c.weight for c in members)
+        result.append({"ask_id": ask_id, "basis": key[0],
+                       "operator_label": sphere_labels[key[1]]
+                       if key[0] == "manual_sphere" else None,
+                       "observed_runs": len(members),
+                       "estimated_population": population,
+                       "share": population / total_weight,
+                       "example_case_ids": [c.case_id for c in members[:5]],
+                       "paths": [path.to_dict() for path in paths]})
+    return result
+
+
+def report(cases: list[Case], rows: list[VariantRow], divergence=None,
+           sphere_members: list[dict] | None = None,
+           sphere_labels: dict[str, str] | None = None) -> dict:
     return {
         "schema_version": 1,
         "kind": "compilation_opportunities",
@@ -99,4 +159,8 @@ def report(cases: list[Case], rows: list[VariantRow], divergence=None) -> dict:
         "safety_note": "No listed path is verified or approved for live execution. Flow IR, static "
                        "verification, held-out replay, shadow agreement and runtime gate are still required.",
         "paths": [o.to_dict() for o in opportunities(cases, rows, divergence)],
+        "ask_note": "A1+ IDs are opaque within this report. Exact-prompt groups mean identical "
+                    "captured requests, not inferred intent. A0 means unknown or ambiguous. "
+                    "Prompt bodies and hashes are never exported.",
+        "asks": _ask_groups(cases, divergence, sphere_members or [], sphere_labels or {}),
     }

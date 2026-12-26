@@ -46,6 +46,11 @@ open report.html
 shows the run counts, explicit outcomes, rule violations, path stability and
 known model spend. Its spend number is a gross historical upper bound, not a
 savings forecast. Nothing in this report is an executable or approved flow.
+The JSON and HTML also group paths by captured request. Repeated identical
+prompt text gets an opaque ask ID local to that report; uncaptured or ambiguous
+requests remain A0. Prompt bodies and hashes are never exported. Exact matches
+are request identity evidence, not inferred semantic intent. An optional
+`--spheres-store` reads only saved manual ask memberships and labels.
 
 The next verification primitive, `aelio.static_rule_proof.prove`, checks
 declared precedence, prohibition and repeat-count rules against every path of
