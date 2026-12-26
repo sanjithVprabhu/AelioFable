@@ -65,6 +65,14 @@ invalidates decisions tied to facts that lose acceptance. The service is not
 yet wired to the router or gate; the execution commit fence and dispatch-time
 revision check remain required before Sage can authorize live actions.
 
+`aelio.flow_ir_v2.validate_flow` checks a generic typed candidate graph,
+including three-valued decisions, bounded serial loops, model limits, approval
+defaults and declared write safety. `aelio.shadow_evidence.assess` checks paired
+shadow observations against the 200-run, 99% agreement floor and exact ordered
+effects for side-effecting flows. Both are building blocks; neither grants
+promotion. The shadow assessor still needs trusted trace provenance and a
+verified flow manifest before its result may be used by a live registry.
+
 You get: a variant table (thousands of runs collapsed into a few dozen paths,
 ranked by attributed spend), a ranked findings list (loop tax, context growth,
 expensive tails, wasted spend), and a divergence report — the rules you
