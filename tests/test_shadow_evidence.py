@@ -116,3 +116,13 @@ def test_trace_and_version_provenance_is_required():
     assert "non-live or duplicate source trace evidence" in result.blockers
     assert "flow or rule version mismatch" in result.blockers
     assert result.to_dict()["promotion_ready"] is False
+
+
+def test_rare_ask_failure_cannot_hide_in_total_agreement():
+    runs = _runs()
+    runs.append(replace(runs[0], request_id="rare-request", source_trace_id="rare-trace",
+                        ask_id="A2", flow_outcome="wrong"))
+    result = _assess(runs, side_effecting=False)
+    assert result.outcome_agreement > 0.99
+    assert not result.passed
+    assert "ask A2 agreement below 99%" in result.blockers

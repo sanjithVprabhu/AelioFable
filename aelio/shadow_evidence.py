@@ -107,7 +107,9 @@ def assess(runs: list[ShadowRun], *, side_effecting: bool, flow_digest: str,
     false_positives = 0
     for r in complete:
         ask = matrix.setdefault(r.ask_id, {"true_positive": 0, "true_negative": 0,
-                                           "false_positive": 0, "false_negative": 0})
+                                           "false_positive": 0, "false_negative": 0,
+                                           "eligible": 0, "outcome_agree": 0,
+                                           "effect_agree": 0})
         if r.expected_route and r.flow_route:
             ask["true_positive"] += 1
         elif not r.expected_route and not r.flow_route:
@@ -120,12 +122,17 @@ def assess(runs: list[ShadowRun], *, side_effecting: bool, flow_digest: str,
         route_ok += r.expected_route == r.flow_route
         if r.expected_route:
             eligible += 1
+            ask["eligible"] += 1
             effect_cases += bool(r.agent_effects)
-            outcome_ok += (r.flow_route and not r.flow_abstained and
-                           r.agent_outcome == r.flow_outcome)
-            effect_ok += (r.flow_route and not r.flow_abstained and
-                          r.agent_effects is not None and r.flow_effects is not None and
-                          r.agent_effects == r.flow_effects)
+            outcome_match = (r.flow_route and not r.flow_abstained and
+                             r.agent_outcome == r.flow_outcome)
+            effect_match = (r.flow_route and not r.flow_abstained and
+                            r.agent_effects is not None and r.flow_effects is not None and
+                            r.agent_effects == r.flow_effects)
+            outcome_ok += outcome_match
+            effect_ok += effect_match
+            ask["outcome_agree"] += outcome_match
+            ask["effect_agree"] += effect_match
     route_ratio = route_ok / len(complete) if complete else None
     outcome_ratio = outcome_ok / eligible if eligible else None
     effect_ratio = effect_ok / eligible if eligible else None
@@ -135,6 +142,13 @@ def assess(runs: list[ShadowRun], *, side_effecting: bool, flow_digest: str,
         blockers.append(f"route agreement below {min_agreement:.0%}")
     if outcome_ratio is None or outcome_ratio < min_agreement:
         blockers.append(f"outcome agreement below {min_agreement:.0%}")
+    for ask_id, counts in matrix.items():
+        routed = sum(counts[key] for key in ("true_positive", "true_negative",
+                                              "false_positive", "false_negative"))
+        if ((counts["true_positive"] + counts["true_negative"]) / routed < min_agreement or
+                (counts["eligible"] and
+                 counts["outcome_agree"] / counts["eligible"] < min_agreement)):
+            blockers.append(f"ask {ask_id} agreement below {min_agreement:.0%}")
     if side_effecting and any(r.agent_effects is None or r.flow_effects is None
                               for r in complete if r.expected_route or r.flow_route):
         blockers.append("ordered side-effect evidence missing")

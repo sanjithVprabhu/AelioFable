@@ -72,6 +72,9 @@ shadow observations against the 200-run, 99% agreement floor and exact ordered
 effects for side-effecting flows. Both are building blocks; neither grants
 promotion. The shadow assessor still needs trusted trace provenance and a
 verified flow manifest before its result may be used by a live registry.
+`aelio.flow_ir_proof.prove_flow` binds the exact declared rule file by SHA-256
+and checks every supported bounded branch, error exit and loop expansion. It
+returns unproven for dynamic rules and never grants promotion.
 
 You get: a variant table (thousands of runs collapsed into a few dozen paths,
 ranked by attributed spend), a ranked findings list (loop tax, context growth,
