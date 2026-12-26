@@ -37,9 +37,44 @@ pip install -e .
 aelio generate --out demo -n 2000          # synthetic support-agent traces
 aelio analyze demo \
   --spec constraints_schema/support-agent.yaml \
-  --report report.html
+  --report report.html \
+  --opportunities opportunities.json
 open report.html
 ```
+
+`opportunities.json` ranks observed request paths for possible compilation. It
+shows the run counts, explicit outcomes, rule violations, path stability and
+known model spend. Its spend number is a gross historical upper bound, not a
+savings forecast. Nothing in this report is an executable or approved flow.
+The JSON and HTML also group paths by captured request. Repeated identical
+prompt text gets an opaque ask ID local to that report; uncaptured or ambiguous
+requests remain A0. Prompt bodies and hashes are never exported. Exact matches
+are request identity evidence, not inferred semantic intent. An optional
+`--spheres-store` reads only saved manual ask memberships and labels.
+
+The next verification primitive, `aelio.static_rule_proof.prove`, checks
+declared precedence, prohibition and repeat-count rules against every path of
+a validated serial workflow, including error exits. It returns *unproven* for
+parallel work and dynamic rules. It is not connected to activation yet and does
+not replace the runtime gate.
+
+`aelio.sage.Sage` is a local SQLite prototype for committed claims, source
+support, versioned belief thresholds, retraction and decision invalidation. A
+fact stays unknown until its producing run is confirmed. Source withdrawal
+invalidates decisions tied to facts that lose acceptance. The service is not
+yet wired to the router or gate; the execution commit fence and dispatch-time
+revision check remain required before Sage can authorize live actions.
+
+`aelio.flow_ir_v2.validate_flow` checks a generic typed candidate graph,
+including three-valued decisions, bounded serial loops, model limits, approval
+defaults and declared write safety. `aelio.shadow_evidence.assess` checks paired
+shadow observations against the 200-run, 99% agreement floor and exact ordered
+effects for side-effecting flows. Both are building blocks; neither grants
+promotion. The shadow assessor still needs trusted trace provenance and a
+verified flow manifest before its result may be used by a live registry.
+`aelio.flow_ir_proof.prove_flow` binds the exact declared rule file by SHA-256
+and checks every supported bounded branch, error exit and loop expansion. It
+returns unproven for dynamic rules and never grants promotion.
 
 You get: a variant table (thousands of runs collapsed into a few dozen paths,
 ranked by attributed spend), a ranked findings list (loop tax, context growth,

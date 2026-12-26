@@ -158,7 +158,8 @@ def _path_html(path) -> str:
 
 def render(cases: list[Case], rows: list[VariantRow], findings: list[Finding],
            quality: Quality | None = None, divergence: DivergenceReport | None = None,
-           title: str = "Aelio report", top: int = 20) -> str:
+           title: str = "Aelio report", top: int = 20,
+           opportunities: dict | None = None) -> str:
     total_spend_known = all(r.spend_known for r in rows)
     total_spend = sum(r.spend for r in rows)
     total_tokens = sum(c.tokens for c in cases)
@@ -203,6 +204,54 @@ def render(cases: list[Case], rows: list[VariantRow], findings: list[Finding],
         h.append(f"<tr><td colspan='9'>+ {len(rest)} more variants &middot; "
                  f"{sum(r.n for r in rest):,} cases</td></tr>")
     h.append("</table></div>")
+
+    if opportunities is not None:
+        paths = opportunities.get("paths", [])
+        h.append("<h2>Compilation opportunities</h2>")
+        h.append("<p class='sub'>Evidence shortlist per request. Review is not approval to run a "
+                 "flow. Verification, shadow comparison and the live rule gate are required.</p>")
+        h.append("<div class='scroll'><table><tr><th>Path</th><th class='r'>Runs</th>"
+                 "<th class='r'>Resolved</th><th class='r'>Gross model spend ceiling</th>"
+                 "<th>Status / evidence gaps</th></tr>")
+        for p in paths[:top]:
+            gaps = "; ".join(p["blockers"]) if p["blockers"] else "Evidence supports review"
+            spend = p["gross_model_spend_upper_bound_usd"]
+            h.append(f"<tr><td>{_path_html(p['path'])}</td>"
+                     f"<td class='r'>{p['observed_runs']:,}</td>"
+                     f"<td class='r'>{p['resolved_runs']:,}</td>"
+                     f"<td class='r'>{_cost(spend)}</td>"
+                     f"<td><b>{escape(p['status'])}</b>: {escape(gaps)}</td></tr>")
+        if len(paths) > top:
+            h.append(f"<tr><td colspan='5'>+ {len(paths) - top} more paths in JSON export</td></tr>")
+        if not paths:
+            h.append("<tr><td colspan='5'>No paths observed.</td></tr>")
+        h.append("</table></div>")
+
+        asks = opportunities.get("asks", [])
+        h.append("<h2>Requests and their paths</h2>")
+        h.append("<p class='sub'>Opaque ask IDs are local to this report. Exact repeats use "
+                 "identical captured requests, not inferred intent. A0 is unknown. Prompt "
+                 "bodies and hashes are not exported.</p>")
+        h.append("<div class='scroll'><table><tr><th>Ask</th><th>Basis</th>"
+                 "<th class='r'>Runs</th><th class='r'>Share</th><th>Observed path</th>"
+                 "<th>Evidence</th></tr>")
+        for ask in asks[:top]:
+            label = ask.get("operator_label")
+            name = escape(ask["ask_id"])
+            if label:
+                name += f"<br>{escape(label)}"
+            for path in ask["paths"][:3]:
+                gaps = "; ".join(path["blockers"]) if path["blockers"] else "review evidence"
+                h.append(f"<tr><td><b>{name}</b></td><td>{escape(ask['basis'])}</td>"
+                         f"<td class='r'>{ask['observed_runs']:,}</td>"
+                         f"<td class='r'>{ask['share']:.1%}</td>"
+                         f"<td>{_path_html(path['path'])}</td>"
+                         f"<td>{escape(path['status'])}: {escape(gaps)}</td></tr>")
+        if len(asks) > top:
+            h.append(f"<tr><td colspan='6'>+ {len(asks) - top} more asks in JSON export</td></tr>")
+        if not asks:
+            h.append("<tr><td colspan='6'>No requests observed.</td></tr>")
+        h.append("</table></div>")
 
     h.append("<h2>Findings</h2>")
     if not findings:
