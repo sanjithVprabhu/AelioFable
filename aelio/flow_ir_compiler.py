@@ -38,14 +38,21 @@ class TrainingTrace:
 class CompileResult:
     flow: dict | None = None
     proof: dict | None = None
+    evidence_digest: str | None = None
+    registry_digest: str | None = None
     blockers: list[str] = field(default_factory=list)
     candidate_ready: bool = False
     promotion_ready: bool = False
 
     def to_dict(self) -> dict:
-        return {"flow": self.flow, "proof": self.proof, "blockers": self.blockers,
+        scope = ("Committed canonical read-only training runs; offline candidate only"
+                 if self.evidence_digest else
+                 "Caller-attested training traces; offline read-only candidate only")
+        return {"flow": self.flow, "proof": self.proof,
+                "evidence_digest": self.evidence_digest,
+                "registry_digest": self.registry_digest, "blockers": self.blockers,
                 "candidate_ready": self.candidate_ready, "promotion_ready": False,
-                "scope_note": "Caller-attested training traces; offline read-only candidate only"}
+                "scope_note": scope}
 
 
 def _json(value) -> str:
