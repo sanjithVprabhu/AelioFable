@@ -96,6 +96,11 @@ An externally sealed fixture manifest binds that corpus before replay.
 result counts for the declared ask, with unknowns preserved when evidence
 changes; see [the offline comparison scope](docs/FLOW-IR-SHADOW.md). These
 fixture checks count as zero real shadow runs and cannot grant promotion.
+`aelio.flow_ir_router.preview_route` now checks exact ask, typed slots,
+preconditions and static proof for an offline read-only admission decision.
+`compare_route_fixtures` counts caller-attested ineligible cases, wrong routes,
+abstentions and unknown labels; see [the admission preview scope](docs/FLOW-IR-ROUTER.md).
+It does not dispatch tools or authorize live traffic.
 
 You get: a variant table (thousands of runs collapsed into a few dozen paths,
 ranked by attributed spend), a ranked findings list (loop tax, context growth,
