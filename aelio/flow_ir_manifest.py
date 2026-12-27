@@ -95,13 +95,17 @@ def replay_readonly_from_manifest(svc, flow: dict, registry: Registry,
             input_schema=flow["input_schema"], min_runs=1, resolved_only=False)
         if digest != body["evidence_digest"]:
             raise ValueError("committed held-out rows differ from signed fixture")
+        selected_run_count = len(body["run_ids"])
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         refused.blockers.append(f"fixture manifest unavailable: {exc}")
         return refused
     result = replay_readonly_from_runs(
         svc, flow, registry, rule_file, body["run_ids"], context_factory,
         outcome_of=outcome_of, outcome_version=outcome_version)
+    result.manifest_verified = True
+    result.selected_run_count = selected_run_count
     if result.evidence_digest != body["evidence_digest"]:
         result.blockers.append("replay evidence differs from signed fixture")
         result.passed = False
+        result.evidence_stable = False
     return result

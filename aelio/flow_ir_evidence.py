@@ -177,6 +177,7 @@ def replay_readonly_from_runs(svc, flow: dict, registry: Registry,
                                      min_runs=1, resolved_only=False)
         if svc.catalog.revision() != revision or after_digest != digest:
             raise ValueError("committed held-out evidence changed during replay")
+        result.evidence_stable = True
     except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
         result.blockers.append(f"canonical held-out evidence changed: {exc}")
         result.passed = False

@@ -64,6 +64,9 @@ class ReplayResult:
     blockers: list[str] = field(default_factory=list)
     static_proof: dict | None = None
     promotion_ready: bool = False
+    manifest_verified: bool = False
+    selected_run_count: int | None = None
+    evidence_stable: bool = False
 
     def to_dict(self) -> dict:
         return {"passed": self.passed, "evidence_digest": self.evidence_digest,
@@ -76,6 +79,9 @@ class ReplayResult:
                 "result_agreement": self.result_agreement,
                 "cases": self.cases, "blockers": self.blockers,
                 "static_proof": self.static_proof, "promotion_ready": False,
+                "manifest_verified": self.manifest_verified,
+                "selected_run_count": self.selected_run_count,
+                "evidence_stable": self.evidence_stable,
                 "scope_note": "Offline read-only fixture replay only; shadow, canary, "
                               "approval and runtime promotion checks remain separate"}
 
