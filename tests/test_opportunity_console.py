@@ -70,3 +70,43 @@ def test_empty_workspace_has_explicit_empty_evidence():
     result = snapshot(SimpleNamespace(catalog=Catalog([]), ingestor=Ingestor({})))
     assert result["available"] and result["report"]["asks"] == []
     assert result["selection"]["selected_recent_runs"] == 0
+
+
+def test_platform_canonical_rows_project_to_paths_without_claiming_success():
+    secret = "Find item 42"
+    rows = [
+        {"schema_version": 9, "run_id": "r1", "kind": "run", "name": "agent",
+         "content_availability": "retained", "content": json.dumps({"prompt": secret})},
+        {"schema_version": 9, "run_id": "r1", "kind": "model", "name": "model",
+         "ts_start_ns": 2, "input_tokens": 10, "output_tokens": 5,
+         "provider": "unknown", "model": "unknown"},
+        {"schema_version": 9, "run_id": "r1", "kind": "tool", "name": "lookup_item",
+         "ts_start_ns": 3, "status": "ok"},
+    ]
+    result = snapshot(SimpleNamespace(catalog=Catalog(["r1"]),
+                                      ingestor=Ingestor({"r1": rows})))
+    assert result["available"]
+    assert result["report"]["asks"][0]["basis"] == "exact_prompt"
+    path = result["report"]["asks"][0]["paths"][0]
+    assert path["path"] == ["lookup_item"]
+    assert path["resolved_runs"] == 0
+    assert "missing explicit outcomes" in path["blockers"]
+    assert secret not in json.dumps(result)
+
+
+def test_ambiguous_or_redacted_canonical_prompt_remains_unknown():
+    rows = [
+        {"schema_version": 9, "run_id": "r1", "kind": "run", "name": "agent",
+         "content_availability": "retained", "content": json.dumps({"prompt": "Email [redacted]"})},
+        {"schema_version": 9, "run_id": "r1", "kind": "message", "name": "user",
+         "content_availability": "retained", "content": json.dumps({"prompt": "Other"})},
+        {"schema_version": 9, "run_id": "r1", "kind": "tool", "name": "lookup_item",
+         "ts_start_ns": 3, "status": "ok"},
+    ]
+    result = snapshot(SimpleNamespace(catalog=Catalog(["r1"]),
+                                      ingestor=Ingestor({"r1": rows})))
+    assert result["report"]["asks"][0]["ask_id"] == "A0"
+    rows[0]["content"] = json.dumps({"prompt": "Different"})
+    result = snapshot(SimpleNamespace(catalog=Catalog(["r1"]),
+                                      ingestor=Ingestor({"r1": rows})))
+    assert result["report"]["asks"][0]["ask_id"] == "A0"

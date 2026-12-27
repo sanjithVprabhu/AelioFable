@@ -36,6 +36,55 @@ def _event(row: dict) -> Event:
     return Event(**args)
 
 
+def _canonical_events(run_id: str, rows: list[dict]) -> list[Event]:
+    """Project platform schema v9 into the older path-analysis event vocabulary.
+
+    A canonical run is already one request, so only one unredacted, unambiguous
+    prompt may identify its ask. Run completion is not a business success.
+    """
+    events = []
+    prompts = set()
+    redacted_prompt = False
+    for row in rows:
+        if row.get("run_id") != run_id:
+            raise ValueError("canonical run identity mismatch")
+        kind = row.get("kind")
+        if kind in ("tool", "model"):
+            ts = row.get("ts_start_ns")
+            if type(ts) is not int:
+                raise ValueError("canonical tool or model timestamp unavailable")
+            if kind == "tool":
+                name = row.get("name")
+                if not isinstance(name, str) or not name.strip():
+                    raise ValueError("canonical tool name unavailable")
+                events.append(Event(run_id, "execute_tool", name, ts,
+                                    failed=row.get("status") == "error",
+                                    error_type=row.get("error_category")))
+            else:
+                events.append(Event(run_id, "call_llm", "call_llm", ts,
+                                    in_tokens=row.get("input_tokens"),
+                                    out_tokens=row.get("output_tokens"),
+                                    cached_tokens=row.get("cached_tokens"),
+                                    provider=row.get("provider"), model=row.get("model"),
+                                    failed=row.get("status") == "error",
+                                    error_type=row.get("error_category")))
+        if row.get("content_availability") == "retained" and row.get("content"):
+            try:
+                content = json.loads(row["content"])
+            except (TypeError, ValueError):
+                continue
+            prompt = content.get("prompt") if isinstance(content, dict) else None
+            if isinstance(prompt, str) and prompt.strip():
+                if "[redacted]" in prompt:
+                    redacted_prompt = True
+                else:
+                    prompts.add(prompt)
+    if len(prompts) == 1 and not redacted_prompt:
+        events.append(Event(run_id, "prompt", "prompt:user", 0,
+                            message=next(iter(prompts))))
+    return events
+
+
 def snapshot(svc, *, agent: str | None = None, since_ns: int | None = None) -> dict:
     """Latest bounded run window; unavailable states are explicit and safe."""
     if agent is not None and (not isinstance(agent, str) or len(agent) > 200):
@@ -74,7 +123,17 @@ def snapshot(svc, *, agent: str | None = None, since_ns: int | None = None) -> d
                 "reason": f"Recent window exceeds {MAX_EVENTS:,} canonical events; "
                           "use the CLI export for a full analysis.", "report": empty}
     rows_by_run = svc.ingestor.events_for_runs(run_ids)
-    events = [_event(row) for rid in run_ids for row in rows_by_run.get(rid, [])]
+    events = []
+    try:
+        for rid in run_ids:
+            rows = rows_by_run.get(rid, [])
+            if rows and "schema_version" in rows[0]:
+                events.extend(_canonical_events(rid, rows))
+            else:
+                events.extend(_event(row) for row in rows)
+    except ValueError as exc:
+        return {"available": False, "selection": selection,
+                "reason": str(exc), "report": empty}
     events.sort(key=lambda e: (e.case_id, e.ts, 0 if e.kind == "agent_start" else 1))
     _assign_turns(events)
     cases = abstract(events, unit="run")
