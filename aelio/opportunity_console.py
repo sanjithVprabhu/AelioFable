@@ -43,7 +43,10 @@ def _canonical_events(run_id: str, rows: list[dict]) -> list[Event]:
     A canonical run is already one request, so only one unredacted, unambiguous
     prompt may identify its ask. Run completion is not a business success.
     """
-    events = [Event(run_id, "agent_start", "agent_start", 0)]
+    starts = [row.get("ts_start_ns") for row in rows
+              if type(row.get("ts_start_ns")) is int]
+    start = min(starts) if starts else 0
+    events = [Event(run_id, "agent_start", "agent_start", start)]
     prompts = set()
     redacted_prompt = False
     for row in rows:
@@ -71,17 +74,18 @@ def _canonical_events(run_id: str, rows: list[dict]) -> list[Event]:
                                     out_tokens=row.get("output_tokens"),
                                     cached_tokens=row.get("cached_tokens"),
                                     provider=row.get("provider"), model=row.get("model"),
-                                    failed=row.get("status") == "error",
-                                    error_type=row.get("error_category")))
-        if kind == "exception":
+                                    failed=row.get("status") == "error" or
+                                    bool(row.get("business_error")),
+                                    error_type=row.get("error_category") or
+                                    row.get("business_error")))
+        elif kind == "exception" or row.get("status") == "error" or \
+                row.get("business_error") or \
+                kind == "run" and row.get("run_status") in (
+                    "failed", "cancelled", "interrupted", "limit_reached"):
             events.append(Event(run_id, "agent_finish", "agent_finish",
-                                row.get("ts_start_ns") or 0, failed=True,
-                                error_type=row.get("error_category")))
-        if kind == "run" and row.get("run_status") in ("failed", "cancelled",
-                                                       "interrupted", "limit_reached"):
-            events.append(Event(run_id, "agent_finish", "agent_finish",
-                                row.get("ts_end_ns") or 0, failed=True,
-                                error_type=row.get("run_status")))
+                                row.get("ts_end_ns") or row.get("ts_start_ns") or start,
+                                failed=True, error_type=row.get("error_category") or
+                                row.get("business_error") or row.get("run_status")))
         if (kind == "run" or kind == "message" and row.get("name") == "user") and \
                 row.get("content_availability") == "retained" and row.get("content"):
             try:
@@ -154,6 +158,13 @@ def snapshot(svc, *, agent: str | None = None, since_ns: int | None = None) -> d
     events.sort(key=lambda e: (e.case_id, e.ts, 0 if e.kind == "agent_start" else 1))
     _assign_turns(events)
     cases = abstract(events, unit="run")
+    for case in cases:
+        if any(event.kind == "call_llm" and (event.in_tokens is None or
+                                             event.out_tokens is None)
+               for event in case.events):
+            case.cost = None
     out = report(cases, variant_table(cases, sort="spend"))
+    out["basis"] = ("one committed run per case; canonical rows have no sampling "
+                    "weight, so counts and spend cover observed runs only")
     selection["analyzed_request_runs"] = len(cases)
     return {"available": True, "selection": selection, "report": out}

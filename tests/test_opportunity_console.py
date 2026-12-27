@@ -150,3 +150,29 @@ def test_canonical_exception_and_missing_rows_do_not_disappear():
     result = snapshot(svc)
     assert result["available"] is False
     assert "no committed event rows" in result["reason"]
+
+
+def test_non_tool_error_row_blocks_candidate_evidence():
+    rows = [{"schema_version": 9, "run_id": "r1", "kind": "run",
+             "ts_start_ns": 10, "run_status": "completed"},
+            {"schema_version": 9, "run_id": "r1", "kind": "routing",
+             "ts_start_ns": 11, "status": "error", "error_category": "route_error"}]
+    result = snapshot(SimpleNamespace(catalog=Catalog(["r1"]),
+                                      ingestor=Ingestor({"r1": rows})))
+    assert result["available"]
+    assert "failed spans observed" in result["report"]["asks"][0]["paths"][0]["blockers"]
+
+
+def test_missing_model_usage_does_not_publish_zero_spend():
+    rows = [{"schema_version": 9, "run_id": "r1", "kind": "run"},
+            {"schema_version": 9, "run_id": "r1", "kind": "model",
+             "ts_start_ns": 1, "provider": "anthropic", "model": "claude-opus-4-6",
+             "input_tokens": None, "output_tokens": 50},
+            {"schema_version": 9, "run_id": "r1", "kind": "tool",
+             "ts_start_ns": 2, "name": "lookup_item"}]
+    result = snapshot(SimpleNamespace(catalog=Catalog(["r1"]),
+                                      ingestor=Ingestor({"r1": rows})))
+    path = result["report"]["asks"][0]["paths"][0]
+    assert path["gross_model_spend_upper_bound_usd"] is None
+    assert "model pricing incomplete" in path["blockers"]
+    assert "observed runs only" in result["report"]["basis"]
