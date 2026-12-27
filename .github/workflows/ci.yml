@@ -16,3 +16,4 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: ruff check aelio aelio_gate tests
       - run: pytest
+      - run: aelio verify --workspace out/ci-verify --report out/ci-verify-report.json
