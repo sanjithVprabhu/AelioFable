@@ -49,6 +49,7 @@ class ReplayCase:
 @dataclass
 class ReplayResult:
     passed: bool = False
+    evidence_digest: str | None = None
     flow_digest: str | None = None
     rule_digest: str | None = None
     registry_digest: str | None = None
@@ -65,7 +66,8 @@ class ReplayResult:
     promotion_ready: bool = False
 
     def to_dict(self) -> dict:
-        return {"passed": self.passed, "flow_digest": self.flow_digest,
+        return {"passed": self.passed, "evidence_digest": self.evidence_digest,
+                "flow_digest": self.flow_digest,
                 "rule_digest": self.rule_digest, "registry_digest": self.registry_digest,
                 "outcome_version": self.outcome_version, "held_out": self.held_out,
                 "executed": self.executed, "outcome_matched": self.outcome_matched,

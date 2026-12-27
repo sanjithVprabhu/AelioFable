@@ -11,7 +11,8 @@ import json
 
 from .canonical import EVENT_SCHEMA_VERSION
 from .flow_ir_compiler import CompileResult, RecordedStep, TrainingTrace, compile_readonly
-from .flow_ir_replay import registry_digest
+from .flow_ir_replay import (ReplayCase, ReplayResult, flow_digest,
+                             registry_digest, replay_readonly)
 from .tools import Registry, validate as validate_value
 
 MAX_TRAINING_RUNS = 200
@@ -37,18 +38,14 @@ def _redacted(value) -> bool:
     return False
 
 
-def load_training_runs(svc, run_ids: list[str], registry: Registry, *, ask: str,
-                       input_schema: dict) -> tuple[list[TrainingTrace], str]:
-    """Load an exact, bounded set of committed, explicitly successful runs.
-
-    The returned digest covers the selected run records and latest canonical
-    events. Callers must keep it with their offline evidence; a later revision
-    needs a new compile and proof. No caller-supplied outcome is accepted.
-    """
-    if not isinstance(run_ids, list) or not 2 <= len(run_ids) <= MAX_TRAINING_RUNS or \
+def _load_runs(svc, run_ids: list[str], registry: Registry, *, ask: str,
+               input_schema: dict, min_runs: int,
+               resolved_only: bool) -> tuple[list[TrainingTrace], str]:
+    """Bind exact committed rows to typed traces without trusting caller labels."""
+    if not isinstance(run_ids, list) or not min_runs <= len(run_ids) <= MAX_TRAINING_RUNS or \
             any(not isinstance(r, str) or not r.strip() for r in run_ids) or \
             len(set(run_ids)) != len(run_ids):
-        raise ValueError("two to 200 unique non-empty run IDs required")
+        raise ValueError(f"{min_runs} to 200 unique non-empty run IDs required")
     start_revision = svc.catalog.revision()
     marks = ",".join("?" for _ in run_ids)
     runs = svc.catalog.q(
@@ -70,8 +67,13 @@ def load_training_runs(svc, run_ids: list[str], registry: Registry, *, ask: str,
         if validate_value(inputs, input_schema):
             raise ValueError(f"{rid}: entry facts do not match typed input schema")
         final = _json_object(run["result"], f"{rid} result")
-        if final.get("business_outcome") != "resolved":
-            raise ValueError(f"{rid}: explicit resolved business outcome required")
+        outcome = final.get("business_outcome")
+        if resolved_only:
+            if outcome != "resolved":
+                raise ValueError(f"{rid}: explicit resolved business outcome required")
+        elif not isinstance(outcome, str) or not outcome.strip() or \
+                outcome.strip().lower() == "unknown":
+            raise ValueError(f"{rid}: explicit known business outcome required")
         rows = events.get(rid) or []
         roots = [row for row in rows if row.get("kind") == "run"]
         tools = [row for row in rows if row.get("kind") == "tool"]
@@ -115,13 +117,70 @@ def load_training_runs(svc, run_ids: list[str], registry: Registry, *, ask: str,
                     validate_value(output, spec.output_schema):
                 raise ValueError(f"{rid}: {name} payload fails registry schema")
             steps.append(RecordedStep(name, args, output))
-        traces.append(TrainingTrace(trace_id, ask, inputs, tuple(steps), "resolved"))
+        traces.append(TrainingTrace(trace_id, ask, inputs, tuple(steps), outcome))
         evidence.append({"run": run, "events": sorted(rows, key=lambda row: row["event_id"])})
     encoded = json.dumps(evidence, sort_keys=True, separators=(",", ":"),
                          ensure_ascii=False, allow_nan=False).encode("utf-8")
     if svc.catalog.revision() != start_revision:
-        raise ValueError("catalog changed while training evidence was read")
+        raise ValueError("catalog changed while canonical evidence was read")
     return traces, hashlib.sha256(encoded).hexdigest()
+
+
+def load_training_runs(svc, run_ids: list[str], registry: Registry, *, ask: str,
+                       input_schema: dict) -> tuple[list[TrainingTrace], str]:
+    """Load successful training runs and a digest of their committed evidence."""
+    return _load_runs(svc, run_ids, registry, ask=ask,
+                      input_schema=input_schema, min_runs=2, resolved_only=True)
+
+
+def replay_readonly_from_runs(svc, flow: dict, registry: Registry,
+                              rule_file: bytes, run_ids: list[str],
+                              context_factory, *, outcome_of,
+                              outcome_version: str) -> ReplayResult:
+    """Replay disjoint committed runs with fixture tools; never authorize traffic.
+
+    The catalog result supplies the business outcome. The last recorded typed
+    tool result supplies the exact output to compare with the preview. Both
+    must agree with the root event before any fixture dispatch occurs.
+    """
+    result = ReplayResult()
+    try:
+        if not isinstance(flow, dict) or not isinstance(rule_file, bytes):
+            raise ValueError("flow and exact rule bytes required")
+        before_flow = flow_digest(flow)
+        before_registry = registry_digest(registry)
+        before_rule = hashlib.sha256(rule_file).hexdigest()
+        if flow.get("rule_digest") != before_rule:
+            raise ValueError("flow rule digest does not match exact rule bytes")
+        revision = svc.catalog.revision()
+        traces, digest = _load_runs(svc, run_ids, registry, ask=flow["ask"],
+                                    input_schema=flow["input_schema"],
+                                    min_runs=1, resolved_only=False)
+        if set(flow.get("source_trace_ids", ())).intersection(
+                trace.trace_id for trace in traces):
+            raise ValueError("held-out trace IDs used for compilation")
+        if flow_digest(flow) != before_flow or registry_digest(registry) != before_registry:
+            raise ValueError("flow or registry changed while held-out evidence was read")
+        cases = [ReplayCase(trace.trace_id, run_id, trace.ask, trace.inputs,
+                            trace.steps[-1].output, trace.outcome, before_flow,
+                            before_rule, before_registry)
+                 for run_id, trace in zip(run_ids, traces)]
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
+        result.blockers.append(f"canonical held-out evidence unavailable: {exc}")
+        return result
+    result = replay_readonly(flow, registry, rule_file, cases, context_factory,
+                             outcome_of=outcome_of, outcome_version=outcome_version)
+    result.evidence_digest = digest
+    try:
+        _, after_digest = _load_runs(svc, run_ids, registry, ask=flow["ask"],
+                                     input_schema=flow["input_schema"],
+                                     min_runs=1, resolved_only=False)
+        if svc.catalog.revision() != revision or after_digest != digest:
+            raise ValueError("committed held-out evidence changed during replay")
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
+        result.blockers.append(f"canonical held-out evidence changed: {exc}")
+        result.passed = False
+    return result
 
 
 def compile_readonly_from_runs(svc, run_ids: list[str], registry: Registry,

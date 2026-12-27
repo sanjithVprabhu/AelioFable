@@ -10,6 +10,16 @@ caller supplies a named, versioned outcome evaluator. Invalid declared
 provenance stops all dispatch. The fixture provider must independently verify
 that each recorded result and outcome came from its claimed held-out trace;
 this API cannot authenticate a caller-supplied trace ID.
+For local committed canonical runs, use
+`aelio.flow_ir_evidence.replay_readonly_from_runs` instead. It loads an exact
+list of 1–200 held-out run IDs, checks each run against its root event and
+typed read-only tool events, and derives the inputs, last tool result, trace
+ID and explicit `business_outcome` from those rows. It refuses any trace used
+to compile the candidate. Its `evidence_digest` covers the selected catalog
+and event rows and is checked again after fixture replay. Unknown or missing
+business outcomes stop dispatch. A changed digest makes the result fail.
+The store itself and the fixture adapter are still outside this provenance
+check; the adapter must not connect to live services.
 The caller must supply isolated fixture adapters and a fixture world: the
 `ctx.fixture` flag alone does not prevent a tool function from reaching a real
 service.
@@ -41,4 +51,5 @@ applicable, 200 qualifying real shadow runs with at least 99% agreement, canary
 controls and runtime gate enforcement.
 
 See `tests/test_flow_ir_replay.py` for a fixture catalog, registry and context
-factory example.
+factory example. `tests/test_flow_ir_store_replay.py` exercises committed
+held-out evidence and invalidation.

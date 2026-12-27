@@ -89,7 +89,9 @@ is a provisional name pending trademark and domain clearance.
 fixture probe. It requires exact flow/rule digests, trace separation, static
 proof, a versioned outcome evaluator, and at least 99% read-only outcome and
 exact result agreement; see
-[the replay scope](docs/FLOW-IR-REPLAY.md). It never grants promotion.
+[the replay scope](docs/FLOW-IR-REPLAY.md). The store-backed bridge derives
+held-out cases from committed canonical runs and records their evidence digest.
+Neither path grants promotion.
 
 You get: a variant table (thousands of runs collapsed into a few dozen paths,
 ranked by attributed spend), a ranked findings list (loop tax, context growth,
