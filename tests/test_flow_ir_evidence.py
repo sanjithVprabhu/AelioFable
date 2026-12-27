@@ -148,3 +148,18 @@ def test_concurrent_catalog_revision_abstains():
     result = _compile(svc, registry)
     assert not result.candidate_ready
     assert "catalog changed" in str(result.blockers)
+
+
+def test_registry_change_during_evidence_read_abstains():
+    svc, registry = _setup()
+    original = svc.ingestor.events_for_runs
+
+    def changed_registry(run_ids):
+        rows = original(run_ids)
+        registry.get("read_item").schema_version = "2"
+        return rows
+
+    svc.ingestor.events_for_runs = changed_registry
+    result = _compile(svc, registry)
+    assert not result.candidate_ready
+    assert "tool registry changed" in str(result.blockers)

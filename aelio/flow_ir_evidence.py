@@ -130,6 +130,7 @@ def compile_readonly_from_runs(svc, run_ids: list[str], registry: Registry,
                                deadline_ms: int = 10000) -> CompileResult:
     """Produce an offline candidate from store-backed evidence or abstain."""
     try:
+        start_registry_digest = registry_digest(registry)
         traces, digest = load_training_runs(svc, run_ids, registry, ask=ask,
                                             input_schema=input_schema)
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
@@ -138,5 +139,12 @@ def compile_readonly_from_runs(svc, run_ids: list[str], registry: Registry,
                               version=version, ask=ask, owner=owner,
                               input_schema=input_schema, deadline_ms=deadline_ms)
     result.evidence_digest = digest
-    result.registry_digest = registry_digest(registry)
+    result.registry_digest = start_registry_digest
+    try:
+        if registry_digest(registry) != start_registry_digest:
+            result.blockers.append("tool registry changed during compilation")
+            result.candidate_ready = False
+    except (TypeError, ValueError, AttributeError):
+        result.blockers.append("tool registry unavailable after compilation")
+        result.candidate_ready = False
     return result
