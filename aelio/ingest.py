@@ -247,7 +247,8 @@ class Ingestor:
             table = pa.Table.from_pylist([{c: r.get(c) for c in COLUMN_NAMES} for r in fresh],
                                          schema=ARROW_SCHEMA)
             pq.write_table(table, tmp)
-            with open(tmp, "rb") as f:
+            # Windows requires a writable file handle for the CRT fsync call.
+            with open(tmp, "rb+") as f:
                 os.fsync(f.fileno())
             self._crash("staged")
             os.replace(tmp, final)

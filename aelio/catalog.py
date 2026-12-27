@@ -20,7 +20,7 @@ import time
 import uuid
 from contextlib import contextmanager
 
-CATALOG_SCHEMA_VERSION = 10
+CATALOG_SCHEMA_VERSION = 11
 MARKER = "workspace.json"
 
 
@@ -395,6 +395,18 @@ CREATE TABLE node_authority (
   created_ns INTEGER NOT NULL, revoked_ns INTEGER);
 CREATE INDEX node_authority_exec ON node_authority(execution_id, state);
 ALTER TABLE receipts ADD COLUMN authority_id TEXT;
+"""),
+    (11, """
+CREATE TABLE flow_shadow_events (
+  event_id TEXT PRIMARY KEY, request_id TEXT NOT NULL,
+  stage TEXT NOT NULL CHECK (stage IN ('request', 'review')),
+  payload TEXT NOT NULL, signature TEXT NOT NULL,
+  created_ns INTEGER NOT NULL, UNIQUE(request_id, stage));
+CREATE INDEX flow_shadow_events_request ON flow_shadow_events(request_id);
+CREATE TRIGGER flow_shadow_events_no_update BEFORE UPDATE ON flow_shadow_events
+BEGIN SELECT RAISE(ABORT, 'shadow events are append-only'); END;
+CREATE TRIGGER flow_shadow_events_no_delete BEFORE DELETE ON flow_shadow_events
+BEGIN SELECT RAISE(ABORT, 'shadow events are append-only'); END;
 """),
 ]
 

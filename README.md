@@ -101,6 +101,12 @@ preconditions and static proof for an offline read-only admission decision.
 `compare_route_fixtures` counts caller-attested ineligible cases, wrong routes,
 abstentions and unknown labels; see [the admission preview scope](docs/FLOW-IR-ROUTER.md).
 It does not dispatch tools or authorize live traffic.
+`aelio.flow_ir_shadow_journal.ShadowJournal` now stores signed, append-only
+collector and reviewer observations with a full request denominator and
+unknown-safe route and outcome counts; see
+[the journal scope](docs/FLOW-IR-SHADOW-JOURNAL.md). It has no authenticated
+production request tap, so even rows attested as requests count as zero
+qualifying real shadow runs and cannot authorize promotion.
 
 You get: a variant table (thousands of runs collapsed into a few dozen paths,
 ranked by attributed spend), a ranked findings list (loop tax, context growth,
