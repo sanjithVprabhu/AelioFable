@@ -20,6 +20,17 @@ and event rows and is checked again after fixture replay. Unknown or missing
 business outcomes stop dispatch. A changed digest makes the result fail.
 The store itself and the fixture adapter are still outside this provenance
 check; the adapter must not connect to live services.
+For a fixture corpus reviewed by a separate authority,
+`aelio.flow_ir_manifest.seal_fixture_manifest` records the selected committed
+run IDs and exact flow, rule, registry, evidence, and outcome-evaluator
+digests. `replay_readonly_from_manifest` checks an HMAC from an external
+32-byte-or-longer key and rereads the committed rows before dispatch. A changed
+field, swapped key, changed evaluator version, training/held-out overlap, or
+changed canonical row refuses replay. The key must be controlled outside the
+agent and stored outside the corpus and repository. This is tamper detection
+for fixture evidence, not proof that the issuer or store is honest. It does
+not sign Python tool or evaluator bodies, isolate a fixture adapter, or permit
+promotion. The signing and replay APIs are intended for offline tooling only.
 The caller must supply isolated fixture adapters and a fixture world: the
 `ctx.fixture` flag alone does not prevent a tool function from reaching a real
 service.
