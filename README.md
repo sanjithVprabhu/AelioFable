@@ -76,6 +76,15 @@ verified flow manifest before its result may be used by a live registry.
 and checks every supported bounded branch, error exit and loop expansion. It
 returns unproven for dynamic rules and never grants promotion.
 
+The local console's **Opportunities** page reads a bounded recent window of
+finalized canonical runs. It groups captured asks and observed tool paths,
+shows evidence blockers, and never returns captured prompt text. This view has
+no attached rule file and cannot approve a flow. The separate
+`aelio.flow_ir_executor.execute_readonly` probe can execute only fixture,
+read-only Flow IR v2 candidates through the existing gate; its receipts are
+revoked as authority. Live routing, writes, and promotion remain gated on the
+verification and lifecycle work described in the Pallivra build plan.
+
 You get: a variant table (thousands of runs collapsed into a few dozen paths,
 ranked by attributed spend), a ranked findings list (loop tax, context growth,
 expensive tails, wasted spend), and a divergence report — the rules you

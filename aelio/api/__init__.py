@@ -17,6 +17,7 @@ from ..snapshots import SnapshotError
 from ..catalog import loads
 from ..families import RevisionConflict
 from ..operations import ROLLED_BACK, IdempotencyConflict
+from ..opportunity_console import snapshot as opportunity_snapshot
 from .. import workflows as wfmod
 from .. import families as fammod
 
@@ -314,6 +315,28 @@ def build_router(svc) -> APIRouter:
         f = _filters(request)
         data, meta = an.overview(f)
         return ok(data, meta)
+
+    @r.get("/opportunities")
+    def opportunities(request: Request):
+        """Bounded advisory view; no captured prompt or hash leaves the server."""
+        extra = set(request.query_params) - {"agent", "since"}
+        if extra:
+            key = sorted(extra)[0]
+            raise ApiError(422, "invalid_filter", f"unknown filter {key!r}",
+                           {key: "unknown filter"})
+        raw_since = request.query_params.get("since")
+        try:
+            since = int(raw_since) if raw_since is not None else None
+        except ValueError:
+            raise ApiError(422, "invalid_filter", "since: integer nanoseconds required") from None
+        if since is not None and since < 0:
+            raise ApiError(422, "invalid_filter", "since: non-negative nanoseconds required")
+        agent = request.query_params.get("agent")
+        if agent is not None and len(agent) > 200:
+            raise ApiError(422, "invalid_filter", "agent: identifier too long")
+        data = opportunity_snapshot(svc, agent=agent,
+                                    since_ns=since)
+        return ok(data)
 
     @r.get("/agents")
     def agents():
