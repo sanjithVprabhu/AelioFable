@@ -173,6 +173,22 @@ def test_context_or_tool_mutation_cannot_leave_stale_evidence_digest(tmp_path):
     catalog.close()
 
 
+def test_outcome_evaluator_mutation_cannot_leave_stale_evidence_digest(tmp_path):
+    catalog, tools, context, calls = _setup(tmp_path)
+    flow = _flow()
+
+    def mutating_outcome(_payload):
+        flow["owner"] = "changed during outcome evaluation"
+        return "ready"
+
+    result = replay_readonly(flow, tools, RULES, _cases(flow, tools), context,
+                             outcome_of=mutating_outcome,
+                             outcome_version="mutating-outcome@1")
+    assert not result.passed and "flow or registry changed during replay" in result.blockers
+    assert result.cases[0]["status"] == "unknown" and calls == ["item-0"]
+    catalog.close()
+
+
 def test_exact_result_comparison_has_inclusive_99_percent_threshold(tmp_path):
     catalog, tools, context, _ = _setup(tmp_path)
     flow = _flow()

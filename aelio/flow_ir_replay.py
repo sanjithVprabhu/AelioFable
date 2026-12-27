@@ -213,6 +213,17 @@ def replay_readonly(flow: dict, registry: Registry, rule_file: bytes,
             observed_outcome = outcome_of(observed["result"])
         except Exception:  # noqa: BLE001 - evaluator failure is unknown evidence
             observed_outcome = None
+        try:
+            changed = (flow_digest(flow) != result.flow_digest or
+                       registry_digest(registry) != result.registry_digest)
+        except (TypeError, ValueError, AttributeError):
+            changed = True
+        if changed:
+            result.cases.append({"trace_id": case.source_trace_id, "status": "unknown",
+                                 "reason": "flow or registry changed during replay",
+                                 "receipt_ids": observed["receipt_ids"]})
+            result.blockers.append("flow or registry changed during replay")
+            break
         if not isinstance(observed_outcome, str) or not observed_outcome.strip() or \
                 observed_outcome.strip().lower() == "unknown":
             result.cases.append({"trace_id": case.source_trace_id, "status": "unknown",
