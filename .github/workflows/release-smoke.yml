@@ -1,7 +1,5 @@
 name: release smoke
 on:
-  push:
-    branches: [feat/pallivra-foundation]
   workflow_dispatch:
 
 jobs:
