@@ -1,0 +1,44 @@
+# Flow IR v2 held-out replay, read-only slice
+
+`aelio.flow_ir_replay.replay_readonly` runs a candidate's read-only graph against
+fixture cases through the existing `Dispatcher` and `PolicyGate`. It first
+requires a successful static proof against the exact supplied YAML rule bytes.
+Every case identifies a distinct trace excluded from `source_trace_ids`, a
+distinct request, the input slots, a recorded JSON result, and the exact flow
+and rule digests. The case also names the ask and tool-registry digest. The
+caller supplies a named, versioned outcome evaluator. Invalid declared
+provenance stops all dispatch. The fixture provider must independently verify
+that each recorded result and outcome came from its claimed held-out trace;
+this API cannot authenticate a caller-supplied trace ID.
+The caller must supply isolated fixture adapters and a fixture world: the
+`ctx.fixture` flag alone does not prevent a tool function from reaching a real
+service.
+The registry digest covers public tool declarations and schema versions, not
+Python function bodies. The named outcome version is also caller-attested;
+adapter and evaluator implementations need external version control. The
+held-out count is reported without claiming a statistically sufficient sample.
+
+The report uses **all held-out cases** as the outcome denominator. A known
+result mismatch counts against exact JSON agreement. A recorded outcome label
+is compared with the evaluator's label for the replayed result. A missing
+recorded result or outcome label,
+gate block, tool error, schema error, fallback, or malformed result is unknown
+evidence and blocks a passing report. Read-only outcome agreement must be at
+least 99%; exact result agreement must also be at least 99%. The report includes
+both denominators and counts, case statuses, receipt IDs, static proof and
+blockers. Receipts remain revoked by the preview
+executor, so they cannot authorize a later action.
+
+This is an offline fixture check for a deliberately small graph subset: typed
+read-only tools, decisions over input and earlier outputs, and exits. It does
+not run side effects, Sage decisions, model steps, approvals, loops, or an agent
+fallback. The current gate runs on the preview catalog's policies; this check
+does not establish that a production gate has loaded the same YAML version.
+`passed` means only that this offline slice met its stated checks. Every report
+sets `promotion_ready` to false. Side-effect replay still needs 100% agreement
+on ordered effects; live promotion also requires a named approver where
+applicable, 200 qualifying real shadow runs with at least 99% agreement, canary
+controls and runtime gate enforcement.
+
+See `tests/test_flow_ir_replay.py` for a fixture catalog, registry and context
+factory example.

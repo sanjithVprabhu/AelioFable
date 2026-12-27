@@ -83,7 +83,13 @@ no attached rule file and cannot approve a flow. The separate
 `aelio.flow_ir_executor.execute_readonly` probe can execute only fixture,
 read-only Flow IR v2 candidates through the existing gate; its receipts are
 revoked as authority. Live routing, writes, and promotion remain gated on the
-verification and lifecycle work described in the Pallivra build plan.
+verification and lifecycle work described in the Pallivra build plan. Pallivra
+is a provisional name pending trademark and domain clearance.
+`aelio.flow_ir_replay.replay_readonly` adds an offline held-out check using that
+fixture probe. It requires exact flow/rule digests, trace separation, static
+proof, a versioned outcome evaluator, and at least 99% read-only outcome and
+exact result agreement; see
+[the replay scope](docs/FLOW-IR-REPLAY.md). It never grants promotion.
 
 You get: a variant table (thousands of runs collapsed into a few dozen paths,
 ranked by attributed spend), a ranked findings list (loop tax, context growth,
