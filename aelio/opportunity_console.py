@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 from dataclasses import fields
 
+from .canonical import EVENT_SCHEMA_VERSION
 from .compilable import report
 from .events import Event, _assign_turns, abstract
 from .variants import variant_table
@@ -42,12 +43,14 @@ def _canonical_events(run_id: str, rows: list[dict]) -> list[Event]:
     A canonical run is already one request, so only one unredacted, unambiguous
     prompt may identify its ask. Run completion is not a business success.
     """
-    events = []
+    events = [Event(run_id, "agent_start", "agent_start", 0)]
     prompts = set()
     redacted_prompt = False
     for row in rows:
         if row.get("run_id") != run_id:
             raise ValueError("canonical run identity mismatch")
+        if row.get("schema_version") != EVENT_SCHEMA_VERSION:
+            raise ValueError("unsupported canonical event schema")
         kind = row.get("kind")
         if kind in ("tool", "model"):
             ts = row.get("ts_start_ns")
@@ -58,8 +61,10 @@ def _canonical_events(run_id: str, rows: list[dict]) -> list[Event]:
                 if not isinstance(name, str) or not name.strip():
                     raise ValueError("canonical tool name unavailable")
                 events.append(Event(run_id, "execute_tool", name, ts,
-                                    failed=row.get("status") == "error",
-                                    error_type=row.get("error_category")))
+                                    failed=row.get("status") == "error" or
+                                    bool(row.get("business_error")),
+                                    error_type=row.get("error_category") or
+                                    row.get("business_error")))
             else:
                 events.append(Event(run_id, "call_llm", "call_llm", ts,
                                     in_tokens=row.get("input_tokens"),
@@ -68,7 +73,17 @@ def _canonical_events(run_id: str, rows: list[dict]) -> list[Event]:
                                     provider=row.get("provider"), model=row.get("model"),
                                     failed=row.get("status") == "error",
                                     error_type=row.get("error_category")))
-        if row.get("content_availability") == "retained" and row.get("content"):
+        if kind == "exception":
+            events.append(Event(run_id, "agent_finish", "agent_finish",
+                                row.get("ts_start_ns") or 0, failed=True,
+                                error_type=row.get("error_category")))
+        if kind == "run" and row.get("run_status") in ("failed", "cancelled",
+                                                       "interrupted", "limit_reached"):
+            events.append(Event(run_id, "agent_finish", "agent_finish",
+                                row.get("ts_end_ns") or 0, failed=True,
+                                error_type=row.get("run_status")))
+        if (kind == "run" or kind == "message" and row.get("name") == "user") and \
+                row.get("content_availability") == "retained" and row.get("content"):
             try:
                 content = json.loads(row["content"])
             except (TypeError, ValueError):
@@ -127,7 +142,9 @@ def snapshot(svc, *, agent: str | None = None, since_ns: int | None = None) -> d
     try:
         for rid in run_ids:
             rows = rows_by_run.get(rid, [])
-            if rows and "schema_version" in rows[0]:
+            if not rows:
+                raise ValueError("canonical run has no committed event rows")
+            if rows and "run_id" in rows[0] and "case_id" not in rows[0]:
                 events.extend(_canonical_events(rid, rows))
             else:
                 events.extend(_event(row) for row in rows)

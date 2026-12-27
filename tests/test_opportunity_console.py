@@ -110,3 +110,43 @@ def test_ambiguous_or_redacted_canonical_prompt_remains_unknown():
     result = snapshot(SimpleNamespace(catalog=Catalog(["r1"]),
                                       ingestor=Ingestor({"r1": rows})))
     assert result["report"]["asks"][0]["ask_id"] == "A0"
+
+
+def test_canonical_failed_run_is_a_blocker_and_empty_path_is_counted():
+    rows = [{"schema_version": 9, "run_id": "r1", "kind": "run",
+             "run_status": "failed", "ts_end_ns": 10}]
+    result = snapshot(SimpleNamespace(catalog=Catalog(["r1"]),
+                                      ingestor=Ingestor({"r1": rows})))
+    assert result["available"]
+    assert result["selection"]["analyzed_request_runs"] == 1
+    path = result["report"]["asks"][0]["paths"][0]
+    assert "failed spans observed" in path["blockers"]
+    assert path["path"] == []
+
+
+def test_canonical_schema_or_identity_mismatch_is_explicitly_unavailable():
+    rows = [{"schema_version": 9, "run_id": "wrong", "kind": "run"}]
+    svc = SimpleNamespace(catalog=Catalog(["r1"]), ingestor=Ingestor({"r1": rows}))
+    result = snapshot(svc)
+    assert result["available"] is False
+    assert "identity mismatch" in result["reason"]
+    rows[0]["run_id"] = "r1"
+    rows[0]["schema_version"] = 10
+    result = snapshot(svc)
+    assert result["available"] is False
+    assert "schema" in result["reason"]
+
+
+def test_canonical_exception_and_missing_rows_do_not_disappear():
+    rows = [{"schema_version": 9, "run_id": "r1", "kind": "run"},
+            {"schema_version": 9, "run_id": "r1", "kind": "exception",
+             "ts_start_ns": 5, "error_category": "TimeoutError"}]
+    svc = SimpleNamespace(catalog=Catalog(["r1"]), ingestor=Ingestor({"r1": rows}))
+    result = snapshot(svc)
+    assert result["available"]
+    assert result["report"]["asks"][0]["paths"][0]["resolved_runs"] == 0
+    assert "failed spans observed" in result["report"]["asks"][0]["paths"][0]["blockers"]
+    svc.ingestor.records["r1"] = []
+    result = snapshot(svc)
+    assert result["available"] is False
+    assert "no committed event rows" in result["reason"]
