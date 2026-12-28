@@ -133,6 +133,13 @@ def load_training_runs(svc, run_ids: list[str], registry: Registry, *, ask: str,
                       input_schema=input_schema, min_runs=2, resolved_only=True)
 
 
+def load_held_out_runs(svc, run_ids: list[str], registry: Registry, *, ask: str,
+                       input_schema: dict) -> tuple[list[TrainingTrace], str]:
+    """Load replay rows without requiring a successful business outcome."""
+    return _load_runs(svc, run_ids, registry, ask=ask,
+                      input_schema=input_schema, min_runs=1, resolved_only=False)
+
+
 def replay_readonly_from_runs(svc, flow: dict, registry: Registry,
                               rule_file: bytes, run_ids: list[str],
                               context_factory, *, outcome_of,
@@ -153,9 +160,8 @@ def replay_readonly_from_runs(svc, flow: dict, registry: Registry,
         if flow.get("rule_digest") != before_rule:
             raise ValueError("flow rule digest does not match exact rule bytes")
         revision = svc.catalog.revision()
-        traces, digest = _load_runs(svc, run_ids, registry, ask=flow["ask"],
-                                    input_schema=flow["input_schema"],
-                                    min_runs=1, resolved_only=False)
+        traces, digest = load_held_out_runs(svc, run_ids, registry, ask=flow["ask"],
+                                            input_schema=flow["input_schema"])
         if set(flow.get("source_trace_ids", ())).intersection(
                 trace.trace_id for trace in traces):
             raise ValueError("held-out trace IDs used for compilation")
@@ -172,9 +178,8 @@ def replay_readonly_from_runs(svc, flow: dict, registry: Registry,
                              outcome_of=outcome_of, outcome_version=outcome_version)
     result.evidence_digest = digest
     try:
-        _, after_digest = _load_runs(svc, run_ids, registry, ask=flow["ask"],
-                                     input_schema=flow["input_schema"],
-                                     min_runs=1, resolved_only=False)
+        _, after_digest = load_held_out_runs(svc, run_ids, registry, ask=flow["ask"],
+                                             input_schema=flow["input_schema"])
         if svc.catalog.revision() != revision or after_digest != digest:
             raise ValueError("committed held-out evidence changed during replay")
         result.evidence_stable = True

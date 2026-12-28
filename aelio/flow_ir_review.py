@@ -6,8 +6,23 @@ authorizes a live request.
 """
 from __future__ import annotations
 
-from .flow_ir_evidence import (compile_readonly_from_runs, load_training_runs,
+import hashlib
+import json
+from dataclasses import asdict
+
+from .flow_ir_evidence import (compile_readonly_from_runs, load_held_out_runs,
+                               load_training_runs,
                                replay_readonly_from_runs)
+
+
+def _case_digest(trace) -> str:
+    """Identify copied evidence independently of caller-controlled IDs and times."""
+    content = {"ask": trace.ask, "inputs": trace.inputs,
+               "steps": [asdict(step) for step in trace.steps],
+               "outcome": trace.outcome}
+    encoded = json.dumps(content, sort_keys=True, separators=(",", ":"),
+                         ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def review_readonly_from_runs(svc, training_run_ids: list[str],
@@ -34,6 +49,7 @@ def review_readonly_from_runs(svc, training_run_ids: list[str],
         "selected_held_out_count": len(held_out_ids) if held_out_ids is not None else 0,
         "candidate": None,
         "replay": None,
+        "content_split_checked": False,
         "training_evidence_stable": False,
         "review_passed": False,
         "promotion_ready": False,
@@ -60,10 +76,38 @@ def review_readonly_from_runs(svc, training_run_ids: list[str],
         report["blockers"].extend(candidate.blockers)
         return report
 
+    # Run IDs and trace IDs alone do not make a held-out corpus independent:
+    # the same retained case may be copied under fresh identities. Reject exact
+    # copies before fixture dispatch, including repeated held-out cases that
+    # could inflate its agreement denominator. Do not disclose case payloads.
+    try:
+        training, training_digest = load_training_runs(
+            svc, training_ids, registry, ask=ask, input_schema=input_schema)
+        if training_digest != candidate.evidence_digest:
+            raise ValueError("selected training rows changed before replay")
+        held_out, held_out_digest = load_held_out_runs(
+            svc, held_out_ids, registry, ask=ask, input_schema=input_schema)
+        train_cases = [_case_digest(trace) for trace in training]
+        held_out_cases = [_case_digest(trace) for trace in held_out]
+        if len(set(train_cases)) != len(train_cases):
+            report["blockers"].append("training corpus repeats identical case content")
+        if len(set(held_out_cases)) != len(held_out_cases):
+            report["blockers"].append("held-out corpus repeats identical case content")
+        if set(train_cases).intersection(held_out_cases):
+            report["blockers"].append("held-out case content appears in training corpus")
+        if report["blockers"]:
+            return report
+        report["content_split_checked"] = True
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        report["blockers"].append(f"content split unavailable: {exc}")
+        return report
+
     replay = replay_readonly_from_runs(
         svc, candidate.flow, registry, rule_file, held_out_ids,
         context_factory, outcome_of=outcome_of, outcome_version=outcome_version)
     report["replay"] = replay.to_dict()
+    if replay.evidence_digest != held_out_digest:
+        report["blockers"].append("held-out rows changed after content split check")
     if not replay.passed:
         report["blockers"].extend(replay.blockers or ["held-out replay did not pass"])
 
@@ -76,5 +120,6 @@ def review_readonly_from_runs(svc, training_run_ids: list[str],
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         report["blockers"].append(f"training evidence changed: {exc}")
 
-    report["review_passed"] = bool(replay.passed and report["training_evidence_stable"])
+    report["review_passed"] = bool(replay.passed and report["training_evidence_stable"]
+                                   and not report["blockers"])
     return report

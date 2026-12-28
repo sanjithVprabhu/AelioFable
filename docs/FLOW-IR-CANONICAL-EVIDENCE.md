@@ -39,6 +39,12 @@ failure, or changed training row leaves `review_passed: false`. The report
 contains both evidence digests, the candidate graph and proof, replay counts,
 blockers, and the remaining live gates. Its run split and evaluator are
 caller-selected; it does not authenticate source traces or fixture code.
+Before fixture dispatch, the combined review also compares canonical case
+content across training and held-out selections without run IDs, trace IDs or
+timestamps. Repeated identical training or held-out cases, or a case copied
+between the two groups under a new ID, block the review. `content_split_checked`
+is true only when this check completed and found no exact copies. Different
+content is not proof of independent collection or source authenticity.
 `review_passed` means this local offline check passed only.
 `promotion_ready` is always false. No lifecycle transition or live dispatch
 occurs.

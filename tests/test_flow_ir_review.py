@@ -1,5 +1,6 @@
 """The local review must bind both sides of a committed corpus."""
 import json
+from copy import deepcopy
 from types import SimpleNamespace
 
 from aelio.catalog import Catalog
@@ -96,6 +97,7 @@ def test_review_compiles_and_replays_disjoint_committed_runs(tmp_path):
     try:
         result = review()
         assert result["review_passed"] and result["training_evidence_stable"], result
+        assert result["content_split_checked"]
         assert result["candidate"]["candidate_ready"]
         assert result["candidate"]["flow"]["source_trace_ids"] == ["trace-1", "trace-2"]
         assert result["replay"]["held_out"] == result["replay"]["executed"] == 1
@@ -116,9 +118,67 @@ def test_overlap_and_missing_outcome_stop_before_fixture_dispatch(tmp_path):
         svc.catalog.runs["run-3"]["result"] = json.dumps({})
         svc.ingestor.events["run-3"][0]["result"] = json.dumps({})
         unknown = review()
-        assert not unknown["review_passed"] and unknown["replay"]["executed"] == 0
-        assert unknown["training_evidence_stable"]
+        assert not unknown["review_passed"] and unknown["replay"] is None
+        assert not unknown["content_split_checked"]
+        assert "explicit known business outcome" in str(unknown["blockers"])
         assert calls == []
+    finally:
+        catalog.close()
+
+
+def test_copied_held_out_content_cannot_count_as_independent_replay(tmp_path):
+    svc, _, catalog, calls, review = _setup(tmp_path)
+    try:
+        svc.catalog.runs["run-3"]["entry_facts"] = json.dumps({"item": "item-1"})
+        svc.ingestor.events["run-3"][0]["facts"] = json.dumps({"item": "item-1"})
+        svc.ingestor.events["run-3"][1]["arguments"] = json.dumps({"item": "item-1"})
+        svc.ingestor.events["run-3"][1]["result"] = json.dumps(
+            {"item": "item-1", "ready": True})
+
+        result = review()
+        assert result["candidate"]["candidate_ready"]
+        assert not result["content_split_checked"] and not result["review_passed"]
+        assert result["replay"] is None and calls == []
+        assert "held-out case content appears in training corpus" in result["blockers"]
+        assert result["promotion_ready"] is False
+    finally:
+        catalog.close()
+
+
+def test_repeated_held_out_content_cannot_inflate_agreement(tmp_path):
+    svc, _, catalog, calls, review = _setup(tmp_path)
+    try:
+        svc.catalog.runs["run-4"] = deepcopy(svc.catalog.runs["run-3"])
+        svc.catalog.runs["run-4"]["run_id"] = "run-4"
+        svc.ingestor.events["run-4"] = deepcopy(svc.ingestor.events["run-3"])
+        for event in svc.ingestor.events["run-4"]:
+            event["run_id"] = "run-4"
+            event["trace_id"] = "trace-4"
+            event["event_id"] += "-copy"
+        svc.ingestor.events["run-4"][1]["ts_start_ns"] = 4
+
+        result = review(held_out=["run-3", "run-4"])
+        assert result["replay"] is None and calls == []
+        assert "held-out corpus repeats identical case content" in result["blockers"]
+        assert not result["review_passed"]
+    finally:
+        catalog.close()
+
+
+def test_repeated_training_content_does_not_supply_two_examples(tmp_path):
+    svc, _, catalog, calls, review = _setup(tmp_path)
+    try:
+        svc.catalog.runs["run-2"]["entry_facts"] = json.dumps({"item": "item-1"})
+        svc.ingestor.events["run-2"][0]["facts"] = json.dumps({"item": "item-1"})
+        svc.ingestor.events["run-2"][1]["arguments"] = json.dumps({"item": "item-1"})
+        svc.ingestor.events["run-2"][1]["result"] = json.dumps(
+            {"item": "item-1", "ready": True})
+
+        result = review()
+        assert result["candidate"]["candidate_ready"]
+        assert result["replay"] is None and calls == []
+        assert "training corpus repeats identical case content" in result["blockers"]
+        assert not result["content_split_checked"] and not result["review_passed"]
     finally:
         catalog.close()
 
