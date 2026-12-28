@@ -27,3 +27,18 @@ typed entry facts for arbitrary agent traces. Those runs abstain until a
 producer records them. The store and its source are not authenticated by this
 bridge; source attestation, held-out provenance, shadow evidence, runtime gate
 enforcement, and promotion controls remain separate release requirements.
+
+## Combined offline review
+
+`aelio.flow_ir_review.review_readonly_from_runs` accepts disjoint lists of
+committed training and held-out run IDs, exact rule bytes, a read-only tool
+registry, an isolated fixture context factory, and a named outcome evaluator.
+It compiles and proves the candidate, replays every selected held-out run, then
+reloads the training rows. A missing or unknown outcome, invalid proof, replay
+failure, or changed training row leaves `review_passed: false`. The report
+contains both evidence digests, the candidate graph and proof, replay counts,
+blockers, and the remaining live gates. Its run split and evaluator are
+caller-selected; it does not authenticate source traces or fixture code.
+`review_passed` means this local offline check passed only.
+`promotion_ready` is always false. No lifecycle transition or live dispatch
+occurs.
