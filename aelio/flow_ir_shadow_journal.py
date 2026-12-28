@@ -43,7 +43,8 @@ def _valid(payload: dict) -> None:
         raise ValueError("shadow event must be an object")
     stage = payload.get("stage")
     fields = _REQUEST if stage == "request" else _REVIEW if stage == "review" else None
-    if fields is None or set(payload) != fields:
+    allowed = (fields, fields | {"source_evidence_digest"}) if stage == "request" else (fields,)
+    if fields is None or set(payload) not in allowed:
         raise ValueError("shadow event fields or stage invalid")
     if not _identifier(payload["request_id"]):
         raise ValueError("request identity required")
@@ -57,6 +58,10 @@ def _valid(payload: dict) -> None:
         if any(not isinstance(payload[k], str) or not _DIGEST.fullmatch(payload[k])
                for k in ("flow_digest", "rule_digest", "registry_digest")):
             raise ValueError("exact flow, rule and registry digests required")
+        if "source_evidence_digest" in payload and (not isinstance(
+                payload["source_evidence_digest"], str) or not _DIGEST.fullmatch(
+                    payload["source_evidence_digest"])):
+            raise ValueError("exact source evidence digest required")
         if payload["origin"] not in ("request", "fixture") or \
                 payload["preview_route"] not in ("flow", "agent"):
             raise ValueError("known origin and preview route required")
