@@ -1,11 +1,13 @@
 """The local review must bind both sides of a committed corpus."""
 import json
+import sqlite3
 from copy import deepcopy
 from types import SimpleNamespace
 
 from aelio.catalog import Catalog
 from aelio.control import PolicyGate, RunContext
-from aelio.flow_ir_review import review_readonly_from_runs
+from aelio.flow_ir_review import (inspect_readonly_review, record_readonly_review,
+                                  review_readonly_from_runs)
 from aelio.otlp import Tracer
 from aelio.tools import Registry, ToolSpec
 
@@ -19,8 +21,9 @@ RULES = b"constraints:\n  - {id: R1, type: prohibition, after: read_item, never:
 
 
 class EvidenceCatalog:
-    def __init__(self, runs):
+    def __init__(self, runs, storage):
         self.runs = runs
+        self.storage = storage
 
     def q(self, sql, params):
         assert "FROM runs WHERE run_id IN" in sql
@@ -28,6 +31,12 @@ class EvidenceCatalog:
 
     def revision(self):
         return 1
+
+    def tx(self):
+        return self.storage.tx()
+
+    def q1(self, sql, params):
+        return self.storage.q1(sql, params)
 
 
 class EvidenceIngestor:
@@ -67,9 +76,9 @@ def _setup(tmp_path):
              "arguments": json.dumps(inputs),
              "result": json.dumps({"item": inputs["item"], "ready": True})},
         ]
-    svc = SimpleNamespace(catalog=EvidenceCatalog(runs),
-                          ingestor=EvidenceIngestor(events))
     catalog = Catalog(str(tmp_path / "fixture.sqlite"))
+    svc = SimpleNamespace(catalog=EvidenceCatalog(runs, catalog),
+                          ingestor=EvidenceIngestor(events))
     tracer = Tracer(lambda _: None, "review-test")
     gate = PolicyGate(catalog, registry.version)
 
@@ -80,8 +89,9 @@ def _setup(tmp_path):
         ctx.root = tracer.start("review", ctx.trace_id)
         return ctx
 
-    def review(train=None, held_out=None):
-        return review_readonly_from_runs(
+    def review(train=None, held_out=None, persist=False):
+        fn = record_readonly_review if persist else review_readonly_from_runs
+        return fn(
             svc, ["run-1", "run-2"] if train is None else train,
             ["run-3"] if held_out is None else held_out, registry,
             RULES, context, outcome_of=lambda value: "resolved" if value["ready"]
@@ -200,6 +210,95 @@ def test_training_evidence_drift_during_replay_invalidates_review(tmp_path):
         assert result["replay"]["passed"]
         assert not result["review_passed"] and not result["training_evidence_stable"]
         assert "training evidence changed" in str(result["blockers"])
+        assert calls == ["item-3"]
+    finally:
+        catalog.close()
+
+
+def test_recorded_review_survives_restart_and_fails_closed_on_evidence_drift(tmp_path):
+    svc, registry, catalog, calls, review = _setup(tmp_path)
+    try:
+        result = review(persist=True)
+        review_id = result["review_id"]
+        assert result["review_passed"] and calls == ["item-3"]
+        catalog.close()
+        reopened = Catalog(str(tmp_path / "fixture.sqlite"), create=False)
+        svc.catalog.storage = reopened
+        current = inspect_readonly_review(
+            svc, review_id, registry, RULES, outcome_version="ready-outcome@1")
+        assert current["evidence_current"] and current["report"]["review_passed"]
+        assert current["promotion_ready"] is False
+        assert reopened.q1("SELECT COUNT(*) n FROM flow_review_artifacts")["n"] == 1
+        assert calls == ["item-3"], "inspection must not dispatch fixture tools"
+
+        svc.ingestor.events["run-3"][1]["result"] = json.dumps(
+            {"item": "item-3", "ready": False})
+        stale = inspect_readonly_review(
+            svc, review_id, registry, RULES, outcome_version="ready-outcome@1")
+        assert not stale["evidence_current"]
+        assert "committed held-out evidence changed" in stale["blockers"]
+        assert stale["report"]["review_passed"], "historical report remains immutable"
+        assert stale["promotion_ready"] is False
+        with reopened.tx() as c:
+            try:
+                c.execute("DELETE FROM flow_review_artifacts WHERE review_id=?", (review_id,))
+            except sqlite3.IntegrityError:
+                pass
+            else:
+                raise AssertionError("artifact must be append-only")
+    finally:
+        svc.catalog.storage.close()
+
+
+def test_recorded_review_rechecks_rule_registry_and_evaluator_without_dispatch(tmp_path):
+    svc, registry, catalog, calls, review = _setup(tmp_path)
+    try:
+        review_id = review(persist=True)["review_id"]
+        assert not inspect_readonly_review(
+            svc, review_id, registry, RULES + b"\n",
+            outcome_version="ready-outcome@1")["evidence_current"]
+        assert not inspect_readonly_review(
+            svc, review_id, registry, RULES,
+            outcome_version="ready-outcome@2")["evidence_current"]
+        registry.version = "review-registry@2"
+        assert not inspect_readonly_review(
+            svc, review_id, registry, RULES,
+            outcome_version="ready-outcome@1")["evidence_current"]
+        assert calls == ["item-3"]
+    finally:
+        catalog.close()
+
+
+def test_incomplete_review_does_not_create_artifact(tmp_path):
+    svc, _, catalog, calls, review = _setup(tmp_path)
+    try:
+        result = review(held_out=["run-1"], persist=True)
+        assert "review_id" not in result
+        assert result["artifact_blocker"] == "review did not reach held-out replay"
+        assert catalog.q1("SELECT COUNT(*) n FROM flow_review_artifacts")["n"] == 0
+        assert calls == []
+    finally:
+        catalog.close()
+
+
+def test_training_drift_during_replay_cannot_be_recorded(tmp_path):
+    svc, registry, catalog, calls, review = _setup(tmp_path)
+    try:
+        spec = registry.get("read_item")
+        original = spec.fn
+
+        def drift(world, args):
+            result = original(world, args)
+            svc.ingestor.events["run-1"][1]["result"] = json.dumps(
+                {"item": "item-1", "ready": False})
+            return result
+
+        spec.fn = drift
+        result = review(persist=True)
+        assert "review_id" not in result
+        assert result["artifact_blocker"] == "evidence changed before artifact commit"
+        assert not result["review_passed"]
+        assert catalog.q1("SELECT COUNT(*) n FROM flow_review_artifacts")["n"] == 0
         assert calls == ["item-3"]
     finally:
         catalog.close()

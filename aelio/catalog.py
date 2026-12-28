@@ -20,7 +20,7 @@ import time
 import uuid
 from contextlib import contextmanager
 
-CATALOG_SCHEMA_VERSION = 11
+CATALOG_SCHEMA_VERSION = 12
 MARKER = "workspace.json"
 
 
@@ -407,6 +407,14 @@ CREATE TRIGGER flow_shadow_events_no_update BEFORE UPDATE ON flow_shadow_events
 BEGIN SELECT RAISE(ABORT, 'shadow events are append-only'); END;
 CREATE TRIGGER flow_shadow_events_no_delete BEFORE DELETE ON flow_shadow_events
 BEGIN SELECT RAISE(ABORT, 'shadow events are append-only'); END;
+"""),
+    (12, """
+CREATE TABLE flow_review_artifacts (
+  review_id TEXT PRIMARY KEY, report TEXT NOT NULL, created_ns INTEGER NOT NULL);
+CREATE TRIGGER flow_review_artifacts_no_update BEFORE UPDATE ON flow_review_artifacts
+BEGIN SELECT RAISE(ABORT, 'flow reviews are append-only'); END;
+CREATE TRIGGER flow_review_artifacts_no_delete BEFORE DELETE ON flow_review_artifacts
+BEGIN SELECT RAISE(ABORT, 'flow reviews are append-only'); END;
 """),
 ]
 

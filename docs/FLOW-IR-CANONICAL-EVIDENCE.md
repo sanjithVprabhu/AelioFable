@@ -48,3 +48,25 @@ content is not proof of independent collection or source authenticity.
 `review_passed` means this local offline check passed only.
 `promotion_ready` is always false. No lifecycle transition or live dispatch
 occurs.
+
+## Durable offline review artifact
+
+`aelio.flow_ir_review.record_readonly_review` runs the same combined review and
+stores a completed replay report in `flow_review_artifacts` (catalog schema 12).
+The report's canonical JSON hash is its review ID. Rows are append-only; a
+new replay can produce a new ID because its receipt IDs differ. A review that stops before
+held-out replay has no artifact ID. The catalog keeps the historical report,
+including a failed replay, rather than rewriting its original verdict.
+
+`inspect_readonly_review` re-reads the selected committed training and held-out
+runs and checks their evidence digests, the graph and static proof, exact YAML
+rule bytes, public registry declarations, and named outcome evaluator version.
+It executes no tools. `evidence_current: false` means an input changed or
+cannot be checked; the historical `review_passed` field remains the verdict at
+recording time. Both recording and inspection always return
+`promotion_ready: false`. The caller must provide the same isolated fixture
+registry and exact rule bytes for inspection. The artifact does not authenticate
+the source system, Python adapter bodies, or evaluator implementation, and it
+does not qualify as real shadow evidence. The report may contain retained
+argument constants, so it stays in the local catalog and is not exposed by the
+HTTP API.

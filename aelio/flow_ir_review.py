@@ -10,9 +10,12 @@ import hashlib
 import json
 from dataclasses import asdict
 
+from .catalog import now_ns
 from .flow_ir_evidence import (compile_readonly_from_runs, load_held_out_runs,
                                load_training_runs,
                                replay_readonly_from_runs)
+from .flow_ir_proof import prove_flow
+from .flow_ir_replay import flow_digest, registry_digest
 
 
 def _case_digest(trace) -> str:
@@ -123,3 +126,105 @@ def review_readonly_from_runs(svc, training_run_ids: list[str],
     report["review_passed"] = bool(replay.passed and report["training_evidence_stable"]
                                    and not report["blockers"])
     return report
+
+
+def _encoded(report: dict) -> str:
+    return json.dumps(report, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=False, allow_nan=False)
+
+
+def _current_report(svc, report: dict, registry, rule_file: bytes,
+                    outcome_version: str) -> list[str]:
+    """Recheck exact evidence and declarations without executing a tool."""
+    blockers = []
+    try:
+        start_revision = svc.catalog.revision()
+        candidate, replay = report["candidate"], report["replay"]
+        flow = candidate["flow"]
+        if report["scope"] != "offline_committed_readonly_review" or \
+                report["promotion_ready"] is not False or \
+                flow["lifecycle"] != "candidate":
+            blockers.append("artifact scope or lifecycle is unsupported")
+        flow_hash = flow_digest(flow)
+        rule_hash = hashlib.sha256(rule_file).hexdigest()
+        registry_hash = registry_digest(registry)
+        if replay["flow_digest"] != flow_hash or \
+                candidate["proof"] != prove_flow(flow, registry, rule_file):
+            blockers.append("candidate flow or static proof differs from review")
+        if flow["rule_digest"] != rule_hash or replay["rule_digest"] != rule_hash:
+            blockers.append("declared rule bytes differ from review")
+        if candidate["registry_digest"] != registry_hash or \
+                replay["registry_digest"] != registry_hash:
+            blockers.append("tool registry declarations differ from review")
+        if replay["outcome_version"] != outcome_version:
+            blockers.append("outcome evaluator version differs from review")
+        _, training_hash = load_training_runs(
+            svc, report["training_run_ids"], registry, ask=flow["ask"],
+            input_schema=flow["input_schema"])
+        _, held_out_hash = load_held_out_runs(
+            svc, report["held_out_run_ids"], registry, ask=flow["ask"],
+            input_schema=flow["input_schema"])
+        if candidate["evidence_digest"] != training_hash:
+            blockers.append("committed training evidence changed")
+        if replay["evidence_digest"] != held_out_hash:
+            blockers.append("committed held-out evidence changed")
+        if svc.catalog.revision() != start_revision:
+            blockers.append("catalog changed during review inspection")
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
+        blockers.append(f"review evidence unavailable: {exc}")
+    return blockers
+
+
+def record_readonly_review(svc, training_run_ids: list[str],
+                           held_out_run_ids: list[str], registry, rule_file: bytes,
+                           context_factory, *, outcome_of, outcome_version: str,
+                           flow_id: str, version: int, ask: str, owner: str,
+                           input_schema: dict, deadline_ms: int = 10000) -> dict:
+    """Run the fixture review and durably record complete, stable evidence.
+
+    The caller still owns fixture isolation and outcome adjudication. An
+    artifact is evidence for inspection, not an admission or promotion token.
+    """
+    report = review_readonly_from_runs(
+        svc, training_run_ids, held_out_run_ids, registry, rule_file,
+        context_factory, outcome_of=outcome_of, outcome_version=outcome_version,
+        flow_id=flow_id, version=version, ask=ask, owner=owner,
+        input_schema=input_schema, deadline_ms=deadline_ms)
+    if not isinstance(report.get("candidate"), dict) or not isinstance(
+            report.get("replay"), dict):
+        report["artifact_blocker"] = "review did not reach held-out replay"
+        return report
+    with svc.catalog.tx() as c:
+        stale = _current_report(svc, report, registry, rule_file, outcome_version)
+        if stale:
+            report["review_passed"] = False
+            report["blockers"].extend(stale)
+            report["artifact_blocker"] = "evidence changed before artifact commit"
+            return report
+        encoded = _encoded(report)
+        review_id = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        c.execute("INSERT OR IGNORE INTO flow_review_artifacts VALUES (?,?,?)",
+                  (review_id, encoded, now_ns()))
+    return {**report, "review_id": review_id}
+
+
+def inspect_readonly_review(svc, review_id: str, registry, rule_file: bytes,
+                            *, outcome_version: str) -> dict:
+    """Read an immutable artifact and fail closed if its backing evidence moved."""
+    row = svc.catalog.q1(
+        "SELECT report,created_ns FROM flow_review_artifacts WHERE review_id=?", (review_id,))
+    if row is None:
+        raise KeyError(review_id)
+    try:
+        report = json.loads(row["report"])
+    except (TypeError, ValueError):
+        return {"review_id": review_id, "created_ns": row["created_ns"],
+                "report": None, "evidence_current": False,
+                "blockers": ["stored review cannot be decoded"], "promotion_ready": False}
+    blockers = []
+    if hashlib.sha256(row["report"].encode("utf-8")).hexdigest() != review_id:
+        blockers.append("stored review digest mismatch")
+    blockers.extend(_current_report(svc, report, registry, rule_file, outcome_version))
+    return {"review_id": review_id, "created_ns": row["created_ns"],
+            "report": report, "evidence_current": not blockers,
+            "blockers": blockers, "promotion_ready": False}
