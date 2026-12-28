@@ -4,6 +4,9 @@ import { h, mount, errorState, loading, toast } from "./dom.js";
 
 const ROUTES = [
   [/^\/app\/?$/, "overview"], [/^\/app\/overview$/, "overview"],
+  [/^\/app\/opportunities$/, "opportunities"],
+  [/^\/app\/flow-reviews$/, "flowreviews"],
+  [/^\/app\/flow-reviews\/([0-9a-f]{64})$/, "flowreview"],
   [/^\/app\/families$/, "families"], [/^\/app\/families\/([^/]+)$/, "family"],
   [/^\/app\/variants\/([^/]+)$/, "variant"], [/^\/app\/compare$/, "compare"],
   [/^\/app\/runs$/, "runs"], [/^\/app\/runs\/([^/]+)$/, "run"],
@@ -13,8 +16,8 @@ const ROUTES = [
   [/^\/app\/policies$/, "policies"], [/^\/app\/playground$/, "playground"],
   [/^\/app\/connections$/, "connections"], [/^\/app\/settings$/, "settings"],
 ];
-const NAV_FOR = { family: "families", variant: "families", compare: "families", run: "runs", task: "runs", session: "runs", experiment: "experiments", workflow: "workflows" };
-const TITLES = { overview: "Overview", families: "Families", family: "Family", variant: "Variant", compare: "Compare variants", runs: "Runs", run: "Run", task: "Task", session: "Session", experiments: "Experiments", experiment: "Experiment", workflows: "Workflows", workflow: "Workflow", policies: "Policies", playground: "Playground", connections: "Connections", settings: "Settings" };
+const NAV_FOR = { family: "families", variant: "families", compare: "families", run: "runs", task: "runs", session: "runs", experiment: "experiments", workflow: "workflows", flowreview: "flowreviews" };
+const TITLES = { overview: "Overview", opportunities: "Opportunities", flowreviews: "Flow reviews", flowreview: "Flow review", families: "Families", family: "Family", variant: "Variant", compare: "Compare variants", runs: "Runs", run: "Run", task: "Task", session: "Session", experiments: "Experiments", experiment: "Experiment", workflows: "Workflows", workflow: "Workflow", policies: "Policies", playground: "Playground", connections: "Connections", settings: "Settings" };
 
 const main = document.getElementById("main");
 let current = null; // {name, cleanup, ctrl}

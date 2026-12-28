@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none" role="img" aria-labelledby="title desc">
+  <title id="title">Pallivra mark</title>
+  <desc id="desc">Three paths meet inside an open shield.</desc>
+  <path d="M48 5 83 18v28c0 23-14 37-35 46C27 83 13 69 13 46V18L48 5Z" stroke="#A2F5D0" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M30 30 47 47 66 29M30 64l17-17 19 17" stroke="#F4F1E9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="48" cy="47" r="6" fill="#A2F5D0"/>
+</svg>

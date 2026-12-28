@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11162b">
+  <meta name="description" content="Pallivra turns recurring AI agent paths into reviewable flows, with rules at every tool call and trusted facts behind decisions. In development.">
+  <title>Pallivra — Agent work, made dependable</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="shell nav-shell">
+      <a class="brand" href="#top" aria-label="Pallivra home">
+        <img src="logo.svg" alt="" width="36" height="36">
+        <span>Pallivra</span>
+      </a>
+      <nav class="main-nav" aria-label="Main navigation">
+        <a href="#how">How it works</a>
+        <a href="#trust">Safety by design</a>
+        <a href="#status">Build status</a>
+      </nav>
+      <a class="nav-cta" href="https://github.com/sanjithVprabhu/AelioFable" target="_blank" rel="noopener noreferrer">Explore the code <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="shell hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow"><span class="live-dot" aria-hidden="true"></span> Open source path intelligence <span class="eyebrow-divider">/</span> In development</div>
+          <h1 id="hero-title">Agent work,<br><em>made dependable.</em></h1>
+          <p class="hero-lede">Let an agent discover a process. Learn the paths that work. Turn routine work into a reviewable flow, and keep the agent for everything unusual.</p>
+          <p class="hero-detail">Pallivra is being built to connect trace analysis, verified flows, live rules, and trusted facts in one loop.</p>
+          <div class="hero-actions">
+            <a class="button button-primary" href="#demo">See the decision loop <span aria-hidden="true">→</span></a>
+            <a class="button button-ghost" href="https://github.com/sanjithVprabhu/AelioFable" target="_blank" rel="noopener noreferrer">View current engine <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="hero-footnote"><span class="small-line" aria-hidden="true"></span> Framework neutral. Local first. Built on traces your agents already emit.</div>
+        </div>
+
+        <div class="hero-art" aria-label="Diagram showing agent traces becoming verified flows">
+          <div class="art-topline"><span>THE PALLIVRA LOOP</span><span>01 / 05</span></div>
+          <div class="orbit orbit-outer" aria-hidden="true"></div>
+          <div class="orbit orbit-inner" aria-hidden="true"></div>
+          <div class="art-core"><img src="logo.svg" alt="" width="90" height="90"><span>observe → decide → improve</span></div>
+          <div class="orbit-label label-one"><span class="label-num">01</span><strong>Record</strong><small>real agent runs</small></div>
+          <div class="orbit-label label-two"><span class="label-num">02</span><strong>Analyse</strong><small>asks &amp; paths</small></div>
+          <div class="orbit-label label-three"><span class="label-num">03</span><strong>Compile</strong><small>verified flows</small></div>
+          <div class="orbit-label label-four"><span class="label-num">04</span><strong>Route</strong><small>flow or agent</small></div>
+          <div class="orbit-label label-five"><span class="label-num">05</span><strong>Enforce</strong><small>every tool call</small></div>
+          <div class="art-bottomline"><span>Powered by evidence, not a prompt alone</span><span aria-hidden="true">↗</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="thesis" aria-label="Product promise">
+      <div class="shell thesis-grid">
+        <p>Most agent work repeats.<br><strong>Every run should not improvise.</strong></p>
+        <div class="thesis-separator" aria-hidden="true"></div>
+        <p>Every action has a rule.<br><strong>Every route should respect it.</strong></p>
+        <div class="thesis-separator" aria-hidden="true"></div>
+        <p>Every decision uses facts.<br><strong>Those facts need provenance.</strong></p>
+      </div>
+    </section>
+
+    <section class="section process-section" id="how" aria-labelledby="how-title">
+      <div class="shell">
+        <div class="section-head split-head">
+          <div><p class="kicker">01 / HOW IT WORKS</p><h2 id="how-title">One loop.<br><em>Less guesswork.</em></h2></div>
+          <p>Pallivra starts with observed behavior and gets stricter as a path moves toward live execution. The agent remains the fallback for cases a flow cannot prove it fits.</p>
+        </div>
+        <div class="process-grid">
+          <article class="process-card"><span class="process-index">01</span><div class="process-icon" aria-hidden="true">⌁</div><h3>Record</h3><p>Capture model and tool calls as OpenTelemetry traces, with redaction before export.</p></article>
+          <article class="process-card"><span class="process-index">02</span><div class="process-icon" aria-hidden="true">◇</div><h3>Find paths</h3><p>Group runs by request and step sequence. See repetition, cost, outcomes, and rule divergence.</p></article>
+          <article class="process-card"><span class="process-index">03</span><div class="process-icon" aria-hidden="true">⧉</div><h3>Compile</h3><p>Turn a stable path into typed steps, branches, bounded loops, and explicit exits.</p></article>
+          <article class="process-card"><span class="process-index">04</span><div class="process-icon" aria-hidden="true">⇢</div><h3>Route</h3><p>Send a matching request to a verified flow. Return uncertain requests to the agent.</p></article>
+          <article class="process-card"><span class="process-index">05</span><div class="process-icon" aria-hidden="true">⛨</div><h3>Enforce</h3><p>Check rules at every tool call, whether a flow or an agent is doing the work.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section demo-section" id="demo" aria-labelledby="demo-title">
+      <div class="shell demo-grid">
+        <div class="demo-intro">
+          <p class="kicker">02 / THE DECISION LOOP</p>
+          <h2 id="demo-title">Fast path when it fits.<br><em>Safe path when it doesn’t.</em></h2>
+          <p>Choose a sample request to see the proposed routing behavior. This is an illustrative interface, not a live product connection.</p>
+          <div class="scenario-switch" role="group" aria-label="Choose an example request">
+            <button type="button" class="scenario-button is-selected" data-scenario="routine" aria-pressed="true">Routine request</button>
+            <button type="button" class="scenario-button" data-scenario="exception" aria-pressed="false">Unusual request</button>
+          </div>
+          <p class="demo-disclaimer">Illustrative flow · sample data · no external action is performed</p>
+        </div>
+        <div class="demo-console" aria-live="polite">
+          <div class="console-bar"><div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div><span>route / request</span><span class="console-version">PREVIEW</span></div>
+          <div class="console-content">
+            <div class="request-row"><span class="console-label">INCOMING REQUEST</span><p id="request-text">“Where is order #4821?”</p></div>
+            <div class="route-rail">
+              <div class="rail-node rail-input"><span class="rail-icon">1</span><div><strong>Read request</strong><small>Structured ID found</small></div></div>
+              <div class="rail-connector"></div>
+              <div class="rail-node rail-route"><span class="rail-icon">2</span><div><strong>Check fit</strong><small id="fit-text">Known ask · valid slots</small></div><span class="rail-tag" id="fit-tag">MATCH</span></div>
+              <div class="rail-connector"></div>
+              <div class="rail-node rail-result"><span class="rail-icon">3</span><div><strong id="route-title">Verified flow</strong><small id="route-description">Lookup → gate → answer</small></div><span class="rail-tag rail-tag-result" id="route-tag">FLOW</span></div>
+            </div>
+            <div class="console-outcome"><div><span class="console-label">ROUTING DECISION</span><strong id="decision-text">Use the checked path</strong></div><span class="outcome-symbol" id="decision-symbol" aria-hidden="true">↗</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section trust-section" id="trust" aria-labelledby="trust-title">
+      <div class="shell trust-grid">
+        <div class="trust-copy">
+          <p class="kicker">03 / CONTROL, BUILT IN</p>
+          <h2 id="trust-title">A flow must<br><em>earn its place.</em></h2>
+          <p>Compilation is a proposal. Promotion requires deterministic checks against the same rules the runtime gate uses. Sensitive flows get more evidence and a named human decision.</p>
+          <div class="sage-callout"><span class="sage-glyph" aria-hidden="true">✦</span><div><strong>Sage: facts with a memory of their source</strong><p>The planned trust layer records evidence and provenance. If support for a fact is withdrawn, dependent decisions must stop.</p></div></div>
+        </div>
+        <div class="gate-list" aria-label="Proposed promotion gates">
+          <div class="gate-item"><span>01</span><div><h3>Static path check</h3><p>Every route through a candidate flow must satisfy the declared rule file.</p></div></div>
+          <div class="gate-item"><span>02</span><div><h3>Replay, then shadow</h3><p>Compare with held-out runs, then observe beside the agent before live routing.</p></div></div>
+          <div class="gate-item"><span>03</span><div><h3>Human sign-off for side effects</h3><p>Money and record changes require a named approver and staged canary rollout.</p></div></div>
+          <div class="gate-item"><span>04</span><div><h3>Gate on every call</h3><p>Live rules stay in force for flows and agents. Violations or drift trigger demotion.</p></div></div>
+          <p class="gate-note">Design targets in the v2 specification include at least 200 shadow runs and at least 99% agreement before promotion. They are release criteria, not current product performance.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section status-section" id="status" aria-labelledby="status-title">
+      <div class="shell">
+        <div class="section-head split-head"><div><p class="kicker">04 / OPEN BUILD</p><h2 id="status-title">A real foundation.<br><em>An honest roadmap.</em></h2></div><p>The analysis engine and research are in public repositories. The v2 compiler, router, and production hardening are active build work.</p></div>
+        <div class="status-grid">
+          <article class="status-card"><span class="status-pill status-existing">Existing code</span><h3>Trace analysis</h3><p>Ingestion, path grouping, cost analysis, rule divergence, a local console, and a workflow prototype.</p><a href="https://github.com/sanjithVprabhu/AelioFable" target="_blank" rel="noopener noreferrer">AelioFable repository <span aria-hidden="true">↗</span></a></article>
+          <article class="status-card"><span class="status-pill status-building">Being built</span><h3>Flow engine</h3><p>Candidate selection, typed Flow IR, static verification, routing, replay, and safe execution.</p><span class="status-link-muted">Prototype to production path</span></article>
+          <article class="status-card"><span class="status-pill status-research">Research port</span><h3>Sage trust layer</h3><p>Source trust, consensus, retraction, and provenance, with the limitations from the experiments carried forward.</p><a href="https://github.com/sanjithVprabhu/tiny-transformer-lab/tree/main/rsi_handoff" target="_blank" rel="noopener noreferrer">Read the research <span aria-hidden="true">↗</span></a></article>
+        </div>
+        <div class="research-strip"><div><span class="strip-mark" aria-hidden="true">✳</span><strong>Research, with caveats visible.</strong></div><p>The trust gate research reported zero adopted planted lies in three real-model seeds for its full configuration, while learning about half of genuine updates. That is a research result, not a production guarantee.</p><a href="https://github.com/sanjithVprabhu/tiny-transformer-lab/blob/main/rsi_handoff/README_START_HERE.md" target="_blank" rel="noopener noreferrer">See evidence <span aria-hidden="true">↗</span></a></div>
+      </div>
+    </section>
+
+    <section class="closing-section" aria-labelledby="closing-title"><div class="shell closing-inner"><div><p class="kicker">THE NEXT STEP</p><h2 id="closing-title">Make the route<br><em>worth repeating.</em></h2><p>Follow the open engine and the research as Pallivra takes shape.</p></div><a class="button button-light" href="https://github.com/sanjithVprabhu/AelioFable" target="_blank" rel="noopener noreferrer">Explore the repository <span aria-hidden="true">↗</span></a></div></section>
+  </main>
+
+  <footer class="site-footer"><div class="shell footer-grid"><a class="brand" href="#top"><img src="logo.svg" alt="" width="30" height="30"><span>Pallivra</span></a><p>From paths to proof.</p><div class="footer-links"><a href="#how">How it works</a><a href="#trust">Safety</a><a href="https://github.com/sanjithVprabhu/AelioFable" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div></div><div class="shell footer-bottom"><span>Pallivra is a working name. Trademark and domain clearance is pending.</span><span>Product in development · © <span id="year">2026</span></span></div></footer>
+  <script src="script.js" defer></script>
+</body>
+</html>

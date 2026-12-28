@@ -264,6 +264,12 @@ def _hexify_ids(doc: dict) -> dict:
     return doc
 
 
+class _IntakeHTTPServer(ThreadingHTTPServer):
+    # Collector bursts can arrive before the serving thread accepts sockets.
+    # The stdlib backlog of 5 can reset otherwise valid concurrent exports.
+    request_queue_size = 64
+
+
 class IntakeServer:
     def __init__(self, out_dir: str, host: str = "127.0.0.1", port: int = 4318,
                  token: str | None = None, keep_content: bool = False,
@@ -389,7 +395,7 @@ class IntakeServer:
                         intake.last_callback_error = f"{type(exc).__name__}: {exc}"
                 self._reply(200, {"partialSuccess": {}})
 
-        self._httpd = ThreadingHTTPServer((host, port), Handler)
+        self._httpd = _IntakeHTTPServer((host, port), Handler)
         self.port = self._httpd.server_address[1]
 
     def _dedup_messages(self, doc: dict) -> int:
@@ -442,7 +448,8 @@ class IntakeServer:
             json.dump(doc, f)
         final = os.path.join(self.out_dir, name)
         os.replace(tmp, final)  # atomic: readers never see a partial file
-        self.received += 1
+        with self._lock:
+            self.received += 1
         return final
 
     def serve_background(self) -> threading.Thread:

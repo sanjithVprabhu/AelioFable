@@ -37,9 +37,76 @@ pip install -e .
 aelio generate --out demo -n 2000          # synthetic support-agent traces
 aelio analyze demo \
   --spec constraints_schema/support-agent.yaml \
-  --report report.html
+  --report report.html \
+  --opportunities opportunities.json
 open report.html
 ```
+
+`opportunities.json` ranks observed request paths for possible compilation. It
+shows the run counts, explicit outcomes, rule violations, path stability and
+known model spend. Its spend number is a gross historical upper bound, not a
+savings forecast. Nothing in this report is an executable or approved flow.
+The JSON and HTML also group paths by captured request. Repeated identical
+prompt text gets an opaque ask ID local to that report; uncaptured or ambiguous
+requests remain A0. Prompt bodies and hashes are never exported. Exact matches
+are request identity evidence, not inferred semantic intent. An optional
+`--spheres-store` reads only saved manual ask memberships and labels.
+
+The next verification primitive, `aelio.static_rule_proof.prove`, checks
+declared precedence, prohibition and repeat-count rules against every path of
+a validated serial workflow, including error exits. It returns *unproven* for
+parallel work and dynamic rules. It is not connected to activation yet and does
+not replace the runtime gate.
+
+`aelio.sage.Sage` is a local SQLite prototype for committed claims, source
+support, versioned belief thresholds, retraction and decision invalidation. A
+fact stays unknown until its producing run is confirmed. Source withdrawal
+invalidates decisions tied to facts that lose acceptance. The service is not
+yet wired to the router or gate; the execution commit fence and dispatch-time
+revision check remain required before Sage can authorize live actions.
+
+`aelio.flow_ir_v2.validate_flow` checks a generic typed candidate graph,
+including three-valued decisions, bounded serial loops, model limits, approval
+defaults and declared write safety. `aelio.shadow_evidence.assess` checks paired
+shadow observations against the 200-run, 99% agreement floor and exact ordered
+effects for side-effecting flows. Both are building blocks; neither grants
+promotion. The shadow assessor still needs trusted trace provenance and a
+verified flow manifest before its result may be used by a live registry.
+`aelio.flow_ir_proof.prove_flow` binds the exact declared rule file by SHA-256
+and checks every supported bounded branch, error exit and loop expansion. It
+returns unproven for dynamic rules and never grants promotion.
+
+The local console's **Opportunities** page reads a bounded recent window of
+finalized canonical runs. It groups captured asks and observed tool paths,
+shows evidence blockers, and never returns captured prompt text. This view has
+no attached rule file and cannot approve a flow. The separate
+`aelio.flow_ir_executor.execute_readonly` probe can execute only fixture,
+read-only Flow IR v2 candidates through the existing gate; its receipts are
+revoked as authority. Live routing, writes, and promotion remain gated on the
+verification and lifecycle work described in the Pallivra build plan. Pallivra
+is a provisional name pending trademark and domain clearance.
+`aelio.flow_ir_replay.replay_readonly` adds an offline held-out check using that
+fixture probe. It requires exact flow/rule digests, trace separation, static
+proof, a versioned outcome evaluator, and at least 99% read-only outcome and
+exact result agreement; see
+[the replay scope](docs/FLOW-IR-REPLAY.md). The store-backed bridge derives
+held-out cases from committed canonical runs and records their evidence digest.
+An externally sealed fixture manifest binds that corpus before replay.
+`aelio.flow_ir_shadow.compare_readonly_fixture` reports route, outcome and
+result counts for the declared ask, with unknowns preserved when evidence
+changes; see [the offline comparison scope](docs/FLOW-IR-SHADOW.md). These
+fixture checks count as zero real shadow runs and cannot grant promotion.
+`aelio.flow_ir_router.preview_route` now checks exact ask, typed slots,
+preconditions and static proof for an offline read-only admission decision.
+`compare_route_fixtures` counts caller-attested ineligible cases, wrong routes,
+abstentions and unknown labels; see [the admission preview scope](docs/FLOW-IR-ROUTER.md).
+It does not dispatch tools or authorize live traffic.
+`aelio.flow_ir_shadow_journal.ShadowJournal` now stores signed, append-only
+collector and reviewer observations with a full request denominator and
+unknown-safe route and outcome counts; see
+[the journal scope](docs/FLOW-IR-SHADOW-JOURNAL.md). It has no authenticated
+production request tap, so even rows attested as requests count as zero
+qualifying real shadow runs and cannot authorize promotion.
 
 You get: a variant table (thousands of runs collapsed into a few dozen paths,
 ranked by attributed spend), a ranked findings list (loop tax, context growth,

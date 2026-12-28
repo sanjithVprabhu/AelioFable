@@ -198,6 +198,16 @@ def run(ws: str, shots: str, report: str, evidence: str | None = None) -> int:
             assert page.get_by_role("button", name="Run the demo benchmark").count() == 1
             c.append("overview shows onboarding with the no-key benchmark; provider=fixture")
 
+        with W.step("U01F", "Flow review console starts with safe empty evidence") as c:
+            W.go("/app/flow-reviews")
+            text = page.locator("#main").inner_text()
+            assert "No Flow IR reviews yet" in text
+            assert "Current evidence is unknown" in text
+            assert "200 real shadow runs" in text
+            assert page.get_by_role("button", name="Refresh").count() == 1
+            assert srv.api("/flow-reviews")["data"]["promotion_ready"] is False
+            c.append("offline reviews have no promotion action and count zero live shadow runs")
+
         with W.step("U02", "Recommendation task with explicit constraints") as c:
             W.go("/app/playground")
             r = W.say("Recommend wireless headphones under $150", new_task=True)
@@ -340,11 +350,19 @@ def run(ws: str, shots: str, report: str, evidence: str | None = None) -> int:
             page.wait_for_timeout(600)
             card = page.locator("section.card", has_text="refund_requires_eligibility").first
             card.get_by_role("button", name="Preview on history").click()
-            page.wait_for_timeout(800)
+            card.get_by_text("not a measured false-positive rate").wait_for(timeout=15000)
             assert "not a measured false-positive rate" in card.inner_text()
             card.get_by_label("Mode for refund_requires_eligibility").select_option("enforce")
             page.locator("dialog").get_by_role("button", name="Enforce").click()
-            page.wait_for_timeout(600)
+            deadline = time.time() + 15
+            while time.time() < deadline:
+                policies = srv.api("/policies")["data"]
+                if any(p["policy_id"] == "refund_requires_eligibility" and
+                       p["mode"] == "enforce" for p in policies):
+                    break
+                time.sleep(0.1)
+            else:
+                raise AssertionError("refund policy did not enter enforce mode")
             W.go("/app/playground")
             r = W.say("refund ord_1003 now", new_task=True, skip_check=True)
             assert "Blocked calls" in r["panel"], r["panel"]
