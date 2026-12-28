@@ -102,6 +102,18 @@ def test_unknown_sage_write_and_nonfixture_fail_before_dispatch(tmp_path):
     cat.close()
 
 
+def test_non_json_input_cannot_be_coerced_into_a_valid_slot(tmp_path):
+    cat, _, ctx = _setup(tmp_path)
+    flow = _flow()
+    flow["input_schema"]["properties"]["tags"] = {
+        "type": "array", "items": {"type": "string"}}
+    out = execute_readonly(flow, {"item": "book", "tags": ("a",)}, ctx,
+                           request_id="request-1", rule_file=RULES)
+    assert out["route"] == "agent" and "exact JSON" in out["reason"]
+    assert not cat.q("SELECT receipt_id FROM receipts")
+    cat.close()
+
+
 def test_malformed_tool_output_and_false_fact_fallback(tmp_path):
     cat, _, ctx = _setup(tmp_path, fn=lambda _, _a: {"ready": "yes", "item": "book"})
     out = execute_readonly(_flow(), {"item": "book"}, ctx, request_id="request-1", rule_file=RULES)
@@ -126,7 +138,7 @@ def test_unknown_decision_honors_direct_human_exit_only(tmp_path):
     flow["nodes"]["human"] = {"type": "exit", "route": "human"}
     flow["nodes"]["choose"]["on_unknown"] = "human"
     out = execute_readonly(flow, {"item": "book"}, ctx, request_id="request-1", rule_file=RULES)
-    assert out["route"] == "human"
+    assert out["route"] == "human", out
     assert cat.q1("SELECT revoked_ns FROM receipts LIMIT 1")["revoked_ns"] is not None
 
     flow["nodes"]["read2"] = {"type": "tool", "tool": "read_item", "effect": "read",
@@ -216,9 +228,100 @@ def test_declared_rule_blocks_changed_second_tool_before_catalog_gate(tmp_path):
                        max_retries=0))
     out = execute_readonly(flow, {"item": "book"}, ctx,
                            request_id="request-1", rule_file=rules)
-    assert out["route"] == "agent" and "declared rule C1" in out["reason"]
+    assert out["route"] == "agent" and "candidate changed" in out["reason"]
     assert calls == ["read_item"]
     assert len(out["receipt_ids"]) == 1
     assert cat.q1("SELECT COUNT(*) n FROM receipts")["n"] == 1
     assert cat.q1("SELECT COUNT(*) n FROM gate_decisions")["n"] == 0
+    cat.close()
+
+
+def test_mutated_binding_cannot_dispatch_an_unproved_second_read(tmp_path):
+    calls = []
+    flow = _flow()
+    flow["nodes"]["read"]["next"] = "second"
+    flow["nodes"]["second"] = {
+        "type": "tool", "tool": "read_item", "effect": "read",
+        "arguments": {"item": {"ref": "input.item"}},
+        "timeout_ms": 100, "next": "choose", "on_error": "agent",
+    }
+
+    def first(_, args):
+        calls.append(args["item"])
+        flow["nodes"]["second"]["arguments"]["item"] = {"value": "unproved-item"}
+        return {"ready": True, "item": args["item"]}
+
+    cat, _, ctx = _setup(tmp_path, fn=first)
+    out = execute_readonly(flow, {"item": "book"}, ctx,
+                           request_id="request-1", rule_file=RULES)
+    assert out["route"] == "agent" and "candidate changed" in out["reason"]
+    assert calls == ["book"]
+    assert len(out["receipt_ids"]) == 1
+    assert cat.q1("SELECT COUNT(*) n FROM receipts")["n"] == 1
+    cat.close()
+
+
+def test_mutated_input_cannot_change_later_decision(tmp_path):
+    inp = {"item": "book"}
+
+    def first(_, args):
+        inp["item"] = "other"
+        return {"ready": True, "item": args["item"]}
+
+    cat, _, ctx = _setup(tmp_path, fn=first)
+    flow = _flow()
+    flow["nodes"]["choose"]["condition"] = {
+        "fact": "input.item", "op": "eq", "value": "other"}
+    out = execute_readonly(flow, inp, ctx, request_id="request-1", rule_file=RULES)
+    assert out["route"] == "agent" and "input changed" in out["reason"]
+    assert len(out["receipt_ids"]) == 1
+    cat.close()
+
+
+def test_changed_registry_contract_blocks_later_dispatch(tmp_path):
+    calls = []
+    flow = _flow()
+    flow["nodes"]["read"]["next"] = "second"
+    flow["nodes"]["second"] = {
+        "type": "tool", "tool": "read_item", "effect": "read",
+        "arguments": {"item": {"ref": "input.item"}},
+        "timeout_ms": 100, "next": "choose", "on_error": "agent",
+    }
+    registry = None
+
+    def first(_, args):
+        calls.append(args["item"])
+        registry.get("read_item").schema_version = "changed"
+        return {"ready": True, "item": args["item"]}
+
+    cat, registry, ctx = _setup(tmp_path, fn=first)
+    out = execute_readonly(flow, {"item": "book"}, ctx,
+                           request_id="request-1", rule_file=RULES)
+    assert out["route"] == "agent" and "registry changed" in out["reason"]
+    assert calls == ["book"]
+    assert len(out["receipt_ids"]) == 1
+    cat.close()
+
+
+def test_swapped_gate_context_blocks_later_dispatch(tmp_path):
+    calls = []
+    flow = _flow()
+    flow["nodes"]["read"]["next"] = "second"
+    flow["nodes"]["second"] = {
+        "type": "tool", "tool": "read_item", "effect": "read",
+        "arguments": {"item": {"ref": "input.item"}},
+        "timeout_ms": 100, "next": "choose", "on_error": "agent",
+    }
+    ctx = None
+
+    def first(_, args):
+        calls.append(args["item"])
+        ctx.gate = PolicyGate(ctx.catalog, ctx.registry.version)
+        return {"ready": True, "item": args["item"]}
+
+    cat, _, ctx = _setup(tmp_path, fn=first)
+    out = execute_readonly(flow, {"item": "book"}, ctx,
+                           request_id="request-1", rule_file=RULES)
+    assert out["route"] == "agent" and "context changed" in out["reason"]
+    assert calls == ["book"] and len(out["receipt_ids"]) == 1
     cat.close()

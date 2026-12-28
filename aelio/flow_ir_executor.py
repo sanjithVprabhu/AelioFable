@@ -7,6 +7,9 @@ published revoked so they cannot authorize another action.
 """
 from __future__ import annotations
 
+import json
+from copy import deepcopy
+
 from .catalog import now_ns
 from .conditions import evaluate as evaluate_condition
 from .control import Cancelled, Dispatcher, RunContext
@@ -62,6 +65,11 @@ def _fallback(reason: str, receipts: list[str], steps: int) -> dict:
             "receipt_ids": receipts, "steps": steps, "promotion_ready": False}
 
 
+def _canonical(value) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=False, allow_nan=False)
+
+
 def execute_readonly(flow: dict, inp: dict, ctx: RunContext, *,
                      request_id: str, rule_file: bytes,
                      dispatcher: Dispatcher | None = None) -> dict:
@@ -81,6 +89,43 @@ def execute_readonly(flow: dict, inp: dict, ctx: RunContext, *,
     if ctx.gate.catalog is not ctx.catalog or ctx.gate.registry_version != ctx.registry.version:
         return _fallback("preview gate is not bound to the active catalog and registry",
                          receipts, 0)
+    original_registry, original_gate, original_catalog = ctx.registry, ctx.gate, ctx.catalog
+    original_run, original_task = ctx.run_id, ctx.task_id
+    # Validate and execute a private JSON snapshot. A fixture adapter may keep
+    # references to the caller's graph or inputs and mutate them during a call.
+    # Neither those mutations nor a changed registry declaration may become an
+    # unproved later dispatch or a successful preview result.
+    source_flow, source_input = flow, inp
+    try:
+        flow_bytes, input_bytes = _canonical(flow), _canonical(inp)
+        registry_bytes = _canonical({"version": ctx.registry.version,
+                                     "tools": ctx.registry.public()})
+        planned_flow, planned_input = json.loads(flow_bytes), json.loads(input_bytes)
+        if flow != planned_flow or inp != planned_input:
+            return _fallback("candidate or input is not an exact JSON value", receipts, 0)
+        flow, inp = planned_flow, planned_input
+    except (TypeError, ValueError, AttributeError):
+        return _fallback("candidate, input or registry cannot be snapshotted", receipts, 0)
+
+    def drift() -> str | None:
+        if (ctx.registry is not original_registry or ctx.gate is not original_gate or
+                ctx.catalog is not original_catalog or ctx.run_id != original_run or
+                ctx.task_id != original_task or not ctx.fixture or
+                ctx.gate.catalog is not original_catalog or
+                ctx.gate.registry_version != original_registry.version):
+            return "preview context changed during execution"
+        try:
+            if _canonical(source_flow) != flow_bytes:
+                return "candidate changed during preview"
+            if _canonical(source_input) != input_bytes:
+                return "input changed during preview"
+            if _canonical({"version": ctx.registry.version,
+                           "tools": ctx.registry.public()}) != registry_bytes:
+                return "registry changed during preview"
+        except (TypeError, ValueError, AttributeError):
+            return "candidate, input or registry changed during preview"
+        return None
+
     checked = validate_flow(flow, ctx.registry)
     if not checked["valid"] or flow["lifecycle"] not in ("candidate", "shadow"):
         return _fallback("flow candidate structure invalid or not in preview state", receipts, 0)
@@ -99,6 +144,9 @@ def execute_readonly(flow: dict, inp: dict, ctx: RunContext, *,
     types = _schema_types(flow, ctx.registry)
     if evaluate_condition(flow["preconditions"], _facts(inp, {}), types) is not True:
         return _fallback("entry preconditions false or unknown", receipts, 0)
+    changed = drift()
+    if changed:
+        return _fallback(changed, receipts, 0)
 
     budget = ExecutionBudget({"deadline_ms": flow["limits"]["deadline_ms"],
                               "max_model_calls": 0, "max_tool_attempts": len(flow["nodes"]),
@@ -115,6 +163,9 @@ def execute_readonly(flow: dict, inp: dict, ctx: RunContext, *,
         while True:
             ctx.check_cancel()
             budget.check_deadline()
+            changed = drift()
+            if changed:
+                return _fallback(changed, receipts, steps)
             steps += 1
             node = flow["nodes"][current]
             if node["type"] == "exit":
@@ -150,7 +201,7 @@ def execute_readonly(flow: dict, inp: dict, ctx: RunContext, *,
                 return _fallback(f"declared rule {violated} blocked fixture dispatch",
                                  receipts, steps)
             try:
-                args = {key: _resolve(binding, inp, outputs, request_id)
+                args = {key: deepcopy(_resolve(binding, inp, outputs, request_id))
                         for key, binding in node["arguments"].items()}
             except (KeyError, TypeError):
                 return _fallback("required tool input unavailable", receipts, steps)
@@ -161,6 +212,9 @@ def execute_readonly(flow: dict, inp: dict, ctx: RunContext, *,
                                         authority=f"preview:{ctx.run_id}:{current}")
             if outcome.receipt_id:
                 receipts.append(outcome.receipt_id)
+            changed = drift()
+            if changed:
+                return _fallback(changed, receipts, steps)
             if not outcome.ok:
                 return _fallback(f"tool call failed or gate blocked: {outcome.category}",
                                  receipts, steps)

@@ -60,6 +60,16 @@ review pass those bytes through. This guard supplements the catalog
 `gate_decisions` row for the refused call. It does not show that a production
 gate loaded the YAML or that the two rule grammars have equivalent semantics.
 
+The executor validates and proves a private JSON snapshot of the candidate and
+typed inputs, then executes that snapshot. It compares caller-owned candidate,
+input and public registry declarations, plus the fixture gate/context identity,
+before each node and after tool dispatch.
+Drift returns the agent fallback before a later call or success is reported;
+already dispatched reads retain their revoked receipts. This prevents a fixture
+adapter from changing a later binding, edge or decision after proof. Public
+registry identity still excludes adapter function bodies, so fixture adapter
+isolation and external code review remain necessary.
+
 This is an offline fixture check for a deliberately small graph subset: typed
 read-only tools, decisions over input and earlier outputs, and exits. It does
 not run side effects, Sage decisions, model steps, approvals, loops, or an agent
