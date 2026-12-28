@@ -14,7 +14,10 @@ records the evaluator version, fixture run and task IDs, result digest and
 receipt IDs. A known flow outcome requires a nonempty, distinct receipt list;
 the report rereads the complete fixture task's receipts and checks the run,
 read effect, succeeded status, revocation and final result hash. Receipt drift
-turns a former match into unknown. Mismatched known
+turns a former match into unknown. Executed fixture review supplies the exact
+declared YAML bytes to the read-only executor; it rechecks supported rules
+before each attempted tool call. A rule refusal yields an unknown outcome and
+does not dispatch the refused call. Mismatched known
 outcomes count as mismatches. Failed dispatch, fallback, missing output and
 unknown or failing evaluators count as unknown. A changed source run, graph,
 rule file or registry refuses the review, leaving the observed request unknown.
@@ -35,7 +38,8 @@ IDs. The fixture adapter and evaluator bodies remain caller-controlled; their
 names and versions are assertions, not authenticated code identities. The
 catalog, collector and reviewer are also local evidence, not an authenticated
 production request source. The runtime gate in a fixture context is not proof
-that production loaded the same YAML version. Every report sets
+that production loaded the same YAML version or equivalent catalog policies.
+Every report sets
 `real_shadow_runs` to zero and `promotion_ready` to false. Live promotion still
 requires held-out replay, at least 200 independently verified real shadow runs
 with at least 99% agreement, canary controls and runtime gate enforcement, plus

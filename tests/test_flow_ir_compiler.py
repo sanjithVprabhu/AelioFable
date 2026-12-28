@@ -69,7 +69,7 @@ def test_compiles_typed_slots_and_prior_outputs_then_previews_through_gate(tmp_p
                      "a" * 32, None, "task-1", "run-1", latency_scale=0)
     ctx.root = tracer.start("preview", ctx.trace_id)
     preview = execute_readonly(flow, {"customer": "customer-3"}, ctx,
-                               request_id="request-3")
+                               request_id="request-3", rule_file=RULES)
     assert preview["route"] == "flow" and preview["result"] == {"balance": 42}
     assert preview["promotion_ready"] is False
     assert cat.q1("SELECT COUNT(*) n FROM receipts WHERE run_id=? AND revoked_ns IS NOT NULL",

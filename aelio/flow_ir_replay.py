@@ -186,7 +186,8 @@ def replay_readonly(flow: dict, registry: Registry, rule_file: bytes,
                 break
             run_ids.add(ctx.run_id)
             observed = execute_readonly(flow, case.inputs, ctx,
-                                        request_id=case.request_id)
+                                        request_id=case.request_id,
+                                        rule_file=rule_file)
             result.executed += 1
             if flow_digest(flow) != result.flow_digest or \
                     registry_digest(registry) != result.registry_digest:

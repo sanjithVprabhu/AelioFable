@@ -50,11 +50,20 @@ both denominators and counts, case statuses, receipt IDs, static proof and
 blockers. Receipts remain revoked by the preview
 executor, so they cannot authorize a later action.
 
+The fixture executor requires the exact declared YAML bytes for every call.
+It proves the supported rule subset against those bytes before dispatch,
+then checks each attempted tool-name prefix with the same rule evaluator as
+static proof. A changed digest, malformed file, unsupported rule, or violating
+runtime path falls back before the next tool call. Replay and executed shadow
+review pass those bytes through. This guard supplements the catalog
+`PolicyGate`; its refusal appears in the fallback reason and does not create a
+`gate_decisions` row for the refused call. It does not show that a production
+gate loaded the YAML or that the two rule grammars have equivalent semantics.
+
 This is an offline fixture check for a deliberately small graph subset: typed
 read-only tools, decisions over input and earlier outputs, and exits. It does
 not run side effects, Sage decisions, model steps, approvals, loops, or an agent
-fallback. The current gate runs on the preview catalog's policies; this check
-does not establish that a production gate has loaded the same YAML version.
+fallback. The existing catalog gate still runs on the preview catalog's policies.
 `passed` means only that this offline slice met its stated checks. Every report
 sets `promotion_ready` to false. Side-effect replay still needs 100% agreement
 on ordered effects; live promotion also requires a named approver where

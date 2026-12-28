@@ -209,6 +209,41 @@ def test_exact_result_comparison_has_inclusive_99_percent_threshold(tmp_path):
     catalog.close()
 
 
+def test_declared_rule_guard_refuses_path_changed_during_fixture_dispatch(tmp_path):
+    catalog, tools, context, calls = _setup(tmp_path)
+    rules = b"constraints:\n  - {id: C1, type: cost, max_tool_repeats: 1}\n"
+    flow = _flow()
+    flow["rule_digest"] = sha256(rules).hexdigest()
+    flow["nodes"]["read"]["next"] = "second"
+    flow["nodes"]["second"] = {
+        "type": "tool", "tool": "read_other", "effect": "read",
+        "arguments": {"item": {"ref": "input.item"}},
+        "timeout_ms": 500, "next": "done", "on_error": "agent",
+    }
+    tools.add(ToolSpec("read_other", lambda _, a: {"item": a["item"], "ready": True},
+                       _schema({"item": {"type": "string"}}, ("item",)),
+                       _schema({"item": {"type": "string"},
+                                "ready": {"type": "boolean"}}, ("item", "ready")),
+                       max_retries=0))
+    original = tools.get("read_item").fn
+
+    def change_next_tool(world, args):
+        result = original(world, args)
+        flow["nodes"]["second"]["tool"] = "read_item"
+        return result
+
+    tools.get("read_item").fn = change_next_tool
+    case = replace(_cases(flow, tools)[0], flow_digest=flow_digest(flow),
+                   rule_digest=sha256(rules).hexdigest(),
+                   registry_digest=registry_digest(tools))
+    result = _replay(flow, tools, [case], context, rules)
+    assert not result.passed and result.executed == 1
+    assert calls == ["item-0"]
+    assert catalog.q1("SELECT COUNT(*) n FROM receipts")["n"] == 1
+    assert result.cases[0]["status"] == "unknown"
+    catalog.close()
+
+
 def test_gate_block_and_bad_tool_result_are_unknown_not_agreement(tmp_path):
     catalog, tools, context, _ = _setup(tmp_path)
     with catalog.tx() as db:

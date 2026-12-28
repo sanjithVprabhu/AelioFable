@@ -1,6 +1,9 @@
 """Read-only Flow IR v2 preview still passes every tool through the live gate."""
 from copy import deepcopy
+from hashlib import sha256
 import time
+
+import pytest
 
 from aelio.catalog import Catalog, dumps, now_ns
 from aelio.control import PolicyGate, RunContext
@@ -8,6 +11,8 @@ from aelio.executions import ExecutionBudget
 from aelio.flow_ir_executor import execute_readonly
 from aelio.otlp import Tracer
 from aelio.tools import Registry, ToolSpec
+
+RULES = b"constraints:\n  - {id: C1, type: cost, max_tool_repeats: 10}\n"
 
 
 def _schema(properties, required=()):
@@ -21,7 +26,7 @@ def _flow():
         "ask": "Look up item", "owner": "test", "input_schema": _schema(
             {"item": {"type": "string"}}, ("item",)),
         "sage_facts": {}, "preconditions": {"fact": "input.item", "op": "known"},
-        "source_trace_ids": ["source-1"], "rule_digest": "rules-1",
+        "source_trace_ids": ["source-1"], "rule_digest": sha256(RULES).hexdigest(),
         "lifecycle": "candidate", "approver": None,
         "limits": {"deadline_ms": 500, "max_model_tokens": 100},
         "start": "read", "nodes": {
@@ -56,7 +61,7 @@ def _setup(tmp_path, fn=None):
 
 def test_readonly_preview_dispatches_and_revokes_authorizing_receipt(tmp_path):
     cat, _, ctx = _setup(tmp_path)
-    out = execute_readonly(_flow(), {"item": "book"}, ctx, request_id="request-1")
+    out = execute_readonly(_flow(), {"item": "book"}, ctx, request_id="request-1", rule_file=RULES)
     assert out["route"] == "flow", out
     assert out["result"] == {"ready": True, "item": "book"}
     assert out["promotion_ready"] is False
@@ -73,7 +78,7 @@ def test_enforcing_gate_blocks_the_preview_tool(tmp_path):
                    ("deny-read", 1, dumps({"type": "deny_tool", "tool": "read_item"}),
                     "enforce", dumps({"agents": ["*"]}), now_ns()))
         db.execute("INSERT INTO policy_heads VALUES (?,?,?)", ("deny-read", 1, 1))
-    out = execute_readonly(_flow(), {"item": "book"}, ctx, request_id="request-1")
+    out = execute_readonly(_flow(), {"item": "book"}, ctx, request_id="request-1", rule_file=RULES)
     assert out["route"] == "agent" and out["receipt_ids"]
     decision = cat.q1("SELECT verdict FROM gate_decisions WHERE run_id=?", (ctx.run_id,))
     assert decision["verdict"] == "block"
@@ -85,21 +90,21 @@ def test_unknown_sage_write_and_nonfixture_fail_before_dispatch(tmp_path):
     flow = _flow()
     flow["sage_facts"] = {"eligible": "boolean"}
     assert execute_readonly(flow, {"item": "book"}, ctx,
-                            request_id="request-1")["route"] == "agent"
+                            request_id="request-1", rule_file=RULES)["route"] == "agent"
     flow = _flow()
     flow["nodes"]["read"]["effect"] = "write"
     assert execute_readonly(flow, {"item": "book"}, ctx,
-                            request_id="request-1")["route"] == "agent"
+                            request_id="request-1", rule_file=RULES)["route"] == "agent"
     ctx.fixture = False
     assert execute_readonly(_flow(), {"item": "book"}, ctx,
-                            request_id="request-1")["route"] == "agent"
+                            request_id="request-1", rule_file=RULES)["route"] == "agent"
     assert not cat.q("SELECT receipt_id FROM receipts")
     cat.close()
 
 
 def test_malformed_tool_output_and_false_fact_fallback(tmp_path):
     cat, _, ctx = _setup(tmp_path, fn=lambda _, _a: {"ready": "yes", "item": "book"})
-    out = execute_readonly(_flow(), {"item": "book"}, ctx, request_id="request-1")
+    out = execute_readonly(_flow(), {"item": "book"}, ctx, request_id="request-1", rule_file=RULES)
     assert out["route"] == "agent"
     assert "output failed" in out["reason"]
     cat.close()
@@ -107,7 +112,7 @@ def test_malformed_tool_output_and_false_fact_fallback(tmp_path):
     cat, _, ctx = _setup(tmp_path / "second", fn=lambda _, a: {"ready": False,
                                                                 "item": a["item"]})
     flow = deepcopy(_flow())
-    out = execute_readonly(flow, {"item": "book"}, ctx, request_id="request-2")
+    out = execute_readonly(flow, {"item": "book"}, ctx, request_id="request-2", rule_file=RULES)
     assert out["route"] == "agent"
     cat.close()
 
@@ -120,7 +125,7 @@ def test_unknown_decision_honors_direct_human_exit_only(tmp_path):
         "fact": "input.approval_code", "op": "eq", "value": "yes"}
     flow["nodes"]["human"] = {"type": "exit", "route": "human"}
     flow["nodes"]["choose"]["on_unknown"] = "human"
-    out = execute_readonly(flow, {"item": "book"}, ctx, request_id="request-1")
+    out = execute_readonly(flow, {"item": "book"}, ctx, request_id="request-1", rule_file=RULES)
     assert out["route"] == "human"
     assert cat.q1("SELECT revoked_ns FROM receipts LIMIT 1")["revoked_ns"] is not None
 
@@ -129,7 +134,7 @@ def test_unknown_decision_honors_direct_human_exit_only(tmp_path):
                               "timeout_ms": 100, "next": "done", "on_error": "agent"}
     del flow["nodes"]["human"]
     flow["nodes"]["choose"]["on_unknown"] = "read2"
-    out = execute_readonly(flow, {"item": "book"}, ctx, request_id="request-2")
+    out = execute_readonly(flow, {"item": "book"}, ctx, request_id="request-2", rule_file=RULES)
     assert out["route"] == "agent"
     assert "unknown decision" in out["reason"]
     assert cat.q1("SELECT COUNT(*) n FROM receipts")["n"] == 2
@@ -143,11 +148,11 @@ def test_generic_adapter_error_is_audited_and_prior_budget_is_not_overridden(tmp
     cat, _, ctx = _setup(tmp_path, fn=broken)
     existing = ExecutionBudget({"deadline_ms": 100, "max_tool_attempts": 1})
     ctx.budget = existing
-    refused = execute_readonly(_flow(), {"item": "book"}, ctx, request_id="request-1")
+    refused = execute_readonly(_flow(), {"item": "book"}, ctx, request_id="request-1", rule_file=RULES)
     assert refused["route"] == "agent" and ctx.budget is existing
     assert not cat.q("SELECT receipt_id FROM receipts")
     ctx.budget = None
-    out = execute_readonly(_flow(), {"item": "book"}, ctx, request_id="request-1")
+    out = execute_readonly(_flow(), {"item": "book"}, ctx, request_id="request-1", rule_file=RULES)
     assert out["route"] == "agent" and ctx.budget is None
     receipt = cat.q1("SELECT status,error FROM receipts WHERE receipt_id=?",
                      (out["receipt_ids"][0],))
@@ -163,10 +168,57 @@ def test_read_timeout_falls_back_and_restores_budget(tmp_path):
     cat, _, ctx = _setup(tmp_path, fn=slow)
     flow = _flow()
     flow["nodes"]["read"]["timeout_ms"] = 1
-    out = execute_readonly(flow, {"item": "book"}, ctx, request_id="request-1")
+    out = execute_readonly(flow, {"item": "book"}, ctx, request_id="request-1", rule_file=RULES)
     assert out["route"] == "agent" and ctx.budget is None
     assert out["receipt_ids"]
     receipt = cat.q1("SELECT status FROM receipts WHERE receipt_id=?",
                      (out["receipt_ids"][0],))
     assert receipt["status"] == "failed"
+    cat.close()
+
+
+def test_exact_declared_rule_bytes_are_required_before_any_dispatch(tmp_path):
+    cat, _, ctx = _setup(tmp_path)
+    with pytest.raises(TypeError, match="rule_file"):
+        execute_readonly(_flow(), {"item": "book"}, ctx, request_id="request-1")
+    for raw in (RULES + b" ", b"constraints: ["):
+        out = execute_readonly(_flow(), {"item": "book"}, ctx,
+                               request_id="request-1", rule_file=raw)
+        assert out["route"] == "agent"
+        assert out["reason"] == "exact declared rule guard unavailable"
+    assert not cat.q("SELECT receipt_id FROM receipts")
+    cat.close()
+
+
+def test_declared_rule_blocks_changed_second_tool_before_catalog_gate(tmp_path):
+    calls = []
+    flow = _flow()
+    rules = b"constraints:\n  - {id: C1, type: cost, max_tool_repeats: 1}\n"
+    flow["rule_digest"] = sha256(rules).hexdigest()
+    flow["nodes"]["read"]["next"] = "second"
+    flow["nodes"]["second"] = {
+        "type": "tool", "tool": "other_read", "effect": "read",
+        "arguments": {"item": {"ref": "input.item"}},
+        "timeout_ms": 100, "next": "choose", "on_error": "agent",
+    }
+
+    def first(_, args):
+        calls.append("read_item")
+        flow["nodes"]["second"]["tool"] = "read_item"
+        return {"ready": True, "item": args["item"]}
+
+    cat, tools, ctx = _setup(tmp_path, fn=first)
+    tools.add(ToolSpec("other_read", lambda _, a: calls.append("other_read") or
+                       {"ready": True, "item": a["item"]},
+                       _schema({"item": {"type": "string"}}, ("item",)),
+                       _schema({"ready": {"type": "boolean"},
+                                "item": {"type": "string"}}, ("ready", "item")),
+                       max_retries=0))
+    out = execute_readonly(flow, {"item": "book"}, ctx,
+                           request_id="request-1", rule_file=rules)
+    assert out["route"] == "agent" and "declared rule C1" in out["reason"]
+    assert calls == ["read_item"]
+    assert len(out["receipt_ids"]) == 1
+    assert cat.q1("SELECT COUNT(*) n FROM receipts")["n"] == 1
+    assert cat.q1("SELECT COUNT(*) n FROM gate_decisions")["n"] == 0
     cat.close()

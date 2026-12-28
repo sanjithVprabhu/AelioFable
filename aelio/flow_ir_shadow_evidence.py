@@ -176,7 +176,8 @@ class CanonicalShadowEvidence:
                 raise ValueError("fresh fixture context with exact gate required")
             fixture_run_id, fixture_task_id = ctx.run_id, ctx.task_id
             observed = execute_readonly(self.flow, trace.inputs, ctx,
-                                        request_id=request_id)
+                                        request_id=request_id,
+                                        rule_file=self.rule_file)
         except Exception:  # noqa: BLE001 - fixture failure is unknown evidence
             pass
         label = None

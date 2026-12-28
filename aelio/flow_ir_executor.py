@@ -12,6 +12,7 @@ from .conditions import evaluate as evaluate_condition
 from .control import Cancelled, Dispatcher, RunContext
 from .executions import BudgetExceeded, DeadlineExceeded, ExecutionBudget
 from .flow_ir_v2 import validate_flow
+from .flow_ir_rule_gate import DeclaredRuleGuard
 from .tools import validate as validate_value
 
 
@@ -62,9 +63,11 @@ def _fallback(reason: str, receipts: list[str], steps: int) -> dict:
 
 
 def execute_readonly(flow: dict, inp: dict, ctx: RunContext, *,
-                     request_id: str, dispatcher: Dispatcher | None = None) -> dict:
+                     request_id: str, rule_file: bytes,
+                     dispatcher: Dispatcher | None = None) -> dict:
     """Probe a read-only candidate and return a route for the caller to handle.
 
+    Exact declared rule bytes are required and checked at each tool attempt.
     On `route='agent'` the caller invokes its existing agent path. This method
     deliberately does not call an arbitrary fallback function that could
     bypass the gate. It is limited to fixture traffic until the full v2
@@ -83,6 +86,10 @@ def execute_readonly(flow: dict, inp: dict, ctx: RunContext, *,
         return _fallback("flow candidate structure invalid or not in preview state", receipts, 0)
     if flow["sage_facts"]:
         return _fallback("Sage fact decisions are not connected to the runtime gate", receipts, 0)
+    try:
+        guard = DeclaredRuleGuard(flow, ctx.registry, rule_file)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return _fallback("exact declared rule guard unavailable", receipts, 0)
     if any(node["type"] not in ("tool", "decision", "exit") or
            (node["type"] == "tool" and ctx.registry.get(node["tool"]).side_effect)
            for node in flow["nodes"].values()):
@@ -134,9 +141,14 @@ def execute_readonly(flow: dict, inp: dict, ctx: RunContext, *,
                 continue
             if node["type"] != "tool":
                 return _fallback("unsupported node at dispatch", receipts, steps)
-            spec = ctx.registry.get(node["tool"])
+            tool_name = node["tool"]
+            spec = ctx.registry.get(tool_name)
             if spec is None or spec.side_effect:
                 return _fallback("tool contract changed before dispatch", receipts, steps)
+            violated = guard.admit(tool_name)
+            if violated is not None:
+                return _fallback(f"declared rule {violated} blocked fixture dispatch",
+                                 receipts, steps)
             try:
                 args = {key: _resolve(binding, inp, outputs, request_id)
                         for key, binding in node["arguments"].items()}
@@ -144,7 +156,7 @@ def execute_readonly(flow: dict, inp: dict, ctx: RunContext, *,
                 return _fallback("required tool input unavailable", receipts, steps)
             # An unknown authority publishes the receipt revoked, even if the
             # read succeeds. A preview cannot establish an authorizing fact.
-            outcome = dispatch.dispatch(ctx, node["tool"], args, workflow_node=current,
+            outcome = dispatch.dispatch(ctx, tool_name, args, workflow_node=current,
                                         max_retries=0, timeout_s=node["timeout_ms"] / 1000,
                                         authority=f"preview:{ctx.run_id}:{current}")
             if outcome.receipt_id:
