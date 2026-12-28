@@ -6,9 +6,11 @@ from types import SimpleNamespace
 import pytest
 
 from aelio.catalog import Catalog, dumps
+from aelio.control import PolicyGate, RunContext
 from aelio.flow_ir_compiler import RecordedStep, TrainingTrace, compile_readonly
 from aelio.flow_ir_shadow_evidence import CanonicalShadowEvidence
 from aelio.flow_ir_shadow_journal import ShadowJournal, sign_shadow_event
+from aelio.otlp import Tracer
 from aelio.services import Services
 from aelio.tools import Registry, ToolSpec
 
@@ -64,6 +66,205 @@ def _setup(path):
     journal = ShadowJournal(catalog, collector_key=COLLECTOR, reviewer_key=REVIEWER)
     bridge = CanonicalShadowEvidence(svc, journal, result.flow, registry, RULES)
     return svc, journal, bridge
+
+
+def _fixture_context(bridge, request):
+    tracer = Tracer(lambda _: None, "shadow-fixture")
+    gate = PolicyGate(bridge.svc.catalog, bridge.registry.version)
+    ctx = RunContext(bridge.svc.catalog, tracer, None, bridge.registry, gate,
+                     "a" * 32, None, "shadow-task", "shadow-" + request["request_id"],
+                     latency_scale=0)
+    ctx.root = tracer.start("shadow", ctx.trace_id)
+    return ctx
+
+
+def test_executed_fixture_outcome_is_derived_and_signed(tmp_path):
+    svc, journal, bridge = _setup(tmp_path / "catalog.sqlite")
+    try:
+        bridge.observe(request_id="req-3", run_id="run-3")
+        review = bridge.review_executed(
+            request_id="req-3", reviewer_id="reviewer-a", expected_route="flow",
+            context_factory=lambda request: _fixture_context(bridge, request),
+            outcome_of=lambda result: "resolved" if result["ready"] else "unresolved",
+            outcome_version="ready@1")
+        assert review["flow_outcome"] == "resolved"
+        assert review["flow_outcome_source"] == "executed_fixture"
+        assert review["outcome_version"] == "ready@1"
+        assert len(review["result_digest"]) == 64
+        assert len(review["receipt_ids"]) == 1
+        assert svc.catalog.q1("SELECT COUNT(*) n FROM receipts")["n"] == 1
+        assert bridge.report()["outcomes"]["match"] == 1
+        case = bridge.report()["cases"][0]
+        assert case["flow_outcome_source"] == "executed_fixture"
+        assert case["outcome_version"] == "ready@1"
+        assert case["result_digest"] == review["result_digest"]
+        assert case["receipt_ids"] == review["receipt_ids"]
+        assert case["fixture_run_id"] == "shadow-req-3"
+        assert case["fixture_task_id"] == "shadow-task"
+        assert bridge.report()["real_shadow_runs"] == 0
+        with pytest.raises(ValueError, match="already reviewed"):
+            bridge.review_executed(
+                request_id="req-3", reviewer_id="reviewer-a", expected_route="flow",
+                context_factory=lambda request: _fixture_context(bridge, request),
+                outcome_of=lambda _: "resolved", outcome_version="ready@1")
+        assert svc.catalog.q1("SELECT COUNT(*) n FROM receipts")["n"] == 1
+    finally:
+        svc.catalog.close()
+
+
+def test_executed_fixture_mismatch_and_unknown_are_not_matches(tmp_path):
+    for label in ("mismatch", "evaluator_error", "evaluator_unknown",
+                  "invalid_context", "stale_run", "stale_task",
+                  "tool_failure"):
+        svc, _, bridge = _setup(tmp_path / label / "catalog.sqlite")
+        try:
+            bridge.observe(request_id="req-3", run_id="run-3")
+
+            def outcome(result):
+                if label == "evaluator_error":
+                    raise RuntimeError("evaluator unavailable")
+                if label == "evaluator_unknown":
+                    return "unknown"
+                return "unresolved"
+
+            def context(request):
+                ctx = _fixture_context(bridge, request)
+                if label == "invalid_context":
+                    ctx.fixture = False
+                if label == "stale_run":
+                    ctx.run_id = "run-3"
+                return ctx
+
+            if label == "tool_failure":
+                def failed_tool(_, args):
+                    raise RuntimeError("fixture adapter failed")
+
+                bridge.registry.get("read_item").fn = failed_tool
+            if label == "stale_task":
+                with svc.catalog.tx() as db:
+                    db.execute("INSERT INTO tasks(task_id,status,identity_source) "
+                               "VALUES ('shadow-task','open','explicit')")
+
+            review = bridge.review_executed(
+                request_id="req-3", reviewer_id="reviewer-a", expected_route="flow",
+                context_factory=context, outcome_of=outcome, outcome_version="ready@1")
+            expected = "unresolved" if label == "mismatch" else None
+            assert review["flow_outcome"] == expected
+            report = bridge.report()
+            assert report["outcomes"]["mismatch" if expected else "unknown"] == 1
+            assert report["outcomes"]["match"] == 0
+            assert report["promotion_ready"] is False
+            if label in ("invalid_context", "stale_run", "stale_task"):
+                assert svc.catalog.q1("SELECT COUNT(*) n FROM receipts")["n"] == 0
+        finally:
+            svc.catalog.close()
+
+
+def test_executed_fixture_source_drift_refuses_signed_review(tmp_path):
+    svc, _, bridge = _setup(tmp_path / "catalog.sqlite")
+    try:
+        bridge.observe(request_id="req-3", run_id="run-3")
+
+        def drift(result):
+            svc.ingestor.events["run-3"][1]["result"] = json.dumps({"ready": False})
+            return "resolved"
+
+        with pytest.raises(ValueError, match="changed"):
+            bridge.review_executed(
+                request_id="req-3", reviewer_id="reviewer-a", expected_route="flow",
+                context_factory=lambda request: _fixture_context(bridge, request),
+                outcome_of=drift, outcome_version="ready@1")
+        assert svc.catalog.q1("SELECT COUNT(*) n FROM flow_shadow_events "
+                              "WHERE stage='review'")["n"] == 0
+        assert bridge.report()["outcomes"]["unknown"] == 1
+    finally:
+        svc.catalog.close()
+
+
+def test_evidence_changed_by_fixture_adapter_refuses_review(tmp_path):
+    svc, _, bridge = _setup(tmp_path / "catalog.sqlite")
+    try:
+        bridge.observe(request_id="req-3", run_id="run-3")
+
+        def drift_during_execution(_, args):
+            svc.ingestor.events["run-3"][1]["result"] = json.dumps({"ready": False})
+            return {"ready": True}
+
+        bridge.registry.get("read_item").fn = drift_during_execution
+        with pytest.raises(ValueError, match="changed"):
+            bridge.review_executed(
+                request_id="req-3", reviewer_id="reviewer-a", expected_route="flow",
+                context_factory=lambda request: _fixture_context(bridge, request),
+                outcome_of=lambda result: "resolved", outcome_version="ready@1")
+        assert svc.catalog.q1("SELECT COUNT(*) n FROM flow_shadow_events "
+                              "WHERE stage='review'")["n"] == 0
+        assert bridge.report()["outcomes"]["unknown"] == 1
+    finally:
+        svc.catalog.close()
+
+
+def test_executed_receipt_drift_invalidates_known_outcome(tmp_path):
+    for column, value in (("status", "failed"), ("effect", "write"),
+                          ("revoked_ns", None), ("result_hash", "0" * 64),
+                          ("run_id", "wrong-run")):
+        svc, _, bridge = _setup(tmp_path / column / "catalog.sqlite")
+        try:
+            bridge.observe(request_id="req-3", run_id="run-3")
+            bridge.review_executed(
+                request_id="req-3", reviewer_id="reviewer-a", expected_route="flow",
+                context_factory=lambda request: _fixture_context(bridge, request),
+                outcome_of=lambda result: "resolved", outcome_version="ready@1")
+            with svc.catalog.tx() as db:
+                db.execute(f"UPDATE receipts SET {column}=?", (value,))
+            report = bridge.report()
+            assert report["outcomes"]["unknown"] == 1
+            assert report["outcomes"]["match"] == 0
+            assert report["matrix"]["unknown"]["unknown"] == 1
+        finally:
+            svc.catalog.close()
+
+
+def test_executed_review_requires_complete_signed_receipts(tmp_path):
+    svc, journal, bridge = _setup(tmp_path / "catalog.sqlite")
+    try:
+        bridge.observe(request_id="req-3", run_id="run-3")
+        review = bridge.review_executed(
+            request_id="req-3", reviewer_id="reviewer-a", expected_route="flow",
+            context_factory=lambda request: _fixture_context(bridge, request),
+            outcome_of=lambda result: "resolved", outcome_version="ready@1")
+        for change in ({"receipt_ids": []}, {"receipt_ids": review["receipt_ids"] * 2},
+                       {"result_digest": None}, {"fixture_run_id": None},
+                       {"fixture_task_id": None}):
+            forged = {**review, **change}
+            with pytest.raises(ValueError, match="receipt|identity"):
+                journal._verified(forged, sign_shadow_event(forged, REVIEWER))
+    finally:
+        svc.catalog.close()
+
+
+def test_executed_receipt_sequence_must_remain_complete(tmp_path):
+    for mutation in ("delete", "extra"):
+        svc, _, bridge = _setup(tmp_path / mutation / "catalog.sqlite")
+        try:
+            bridge.observe(request_id="req-3", run_id="run-3")
+            review = bridge.review_executed(
+                request_id="req-3", reviewer_id="reviewer-a", expected_route="flow",
+                context_factory=lambda request: _fixture_context(bridge, request),
+                outcome_of=lambda result: "resolved", outcome_version="ready@1")
+            with svc.catalog.tx() as db:
+                if mutation == "delete":
+                    db.execute("DELETE FROM receipts WHERE receipt_id=?",
+                               (review["receipt_ids"][0],))
+                else:
+                    db.execute("INSERT INTO receipts(receipt_id,task_id,run_id,tool,"
+                               "status,created_ns,updated_ns,effect,revoked_ns,result_hash) "
+                               "VALUES (?,?,?,?,?,?,?,?,?,?)",
+                               ("extra", review["fixture_task_id"],
+                                review["fixture_run_id"], "read_item", "succeeded",
+                                1, 1, "read", 1, review["result_digest"]))
+            assert bridge.report()["outcomes"]["unknown"] == 1
+        finally:
+            svc.catalog.close()
 
 
 def test_committed_request_and_review_bind_source_and_restart(tmp_path):

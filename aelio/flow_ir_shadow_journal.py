@@ -19,6 +19,9 @@ _REQUEST = {"stage", "request_id", "source_run_id", "source_trace_id", "origin",
             "registry_digest", "preview_route"}
 _REVIEW = {"stage", "request_id", "request_digest", "reviewer_id", "evidence_id",
            "expected_route", "agent_outcome", "flow_outcome"}
+_EXECUTED_REVIEW = _REVIEW | {"flow_outcome_source", "outcome_version",
+                              "result_digest", "receipt_ids", "fixture_run_id",
+                              "fixture_task_id"}
 
 
 def _encoded(payload: dict) -> bytes:
@@ -43,7 +46,8 @@ def _valid(payload: dict) -> None:
         raise ValueError("shadow event must be an object")
     stage = payload.get("stage")
     fields = _REQUEST if stage == "request" else _REVIEW if stage == "review" else None
-    allowed = (fields, fields | {"source_evidence_digest"}) if stage == "request" else (fields,)
+    allowed = ((fields, fields | {"source_evidence_digest"}) if stage == "request"
+               else (fields, _EXECUTED_REVIEW))
     if fields is None or set(payload) not in allowed:
         raise ValueError("shadow event fields or stage invalid")
     if not _identifier(payload["request_id"]):
@@ -78,6 +82,28 @@ def _valid(payload: dict) -> None:
             value = payload[key]
             if value is not None and not _identifier(value):
                 raise ValueError("outcome must be a nonempty label or unknown")
+        if set(payload) == _EXECUTED_REVIEW:
+            if payload["flow_outcome_source"] != "executed_fixture" or \
+                    not _identifier(payload["outcome_version"]):
+                raise ValueError("named executed fixture evaluator required")
+            if payload["result_digest"] is not None and (not isinstance(
+                    payload["result_digest"], str) or not _DIGEST.fullmatch(
+                        payload["result_digest"])):
+                raise ValueError("executed result digest invalid")
+            if not isinstance(payload["receipt_ids"], list) or any(
+                    not _identifier(rid) for rid in payload["receipt_ids"]) or \
+                    len(set(payload["receipt_ids"])) != len(payload["receipt_ids"]):
+                raise ValueError("executed receipt IDs invalid")
+            if any(payload[key] is not None and not _identifier(payload[key])
+                   for key in ("fixture_run_id", "fixture_task_id")):
+                raise ValueError("executed fixture identity invalid")
+            if payload["flow_outcome"] is not None and \
+                    payload["flow_outcome"].strip().lower() != "unknown" and (
+                        payload["result_digest"] is None or
+                        not payload["receipt_ids"] or
+                        not payload["fixture_run_id"] or
+                        not payload["fixture_task_id"]):
+                raise ValueError("known executed outcome needs receipt evidence")
 
 
 class ShadowJournal:

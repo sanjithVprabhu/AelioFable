@@ -7,7 +7,18 @@ derives its trace ID, ask, typed inputs and preview route, and signs a digest of
 the retained run and event rows in the request event. `review` rereads the same
 evidence and derives the agent outcome from its explicit `business_outcome`.
 The reviewer supplies the expected route and a flow outcome label; those two
-labels remain reviewer-attested. The module does not execute a shadow flow.
+labels remain reviewer-attested in `review`. `review_executed` instead runs an
+admitted read-only candidate once through the fixture-only executor, dispatcher
+and gate, and derives its flow outcome with a named evaluator. Its signed review
+records the evaluator version, fixture run and task IDs, result digest and
+receipt IDs. A known flow outcome requires a nonempty, distinct receipt list;
+the report rereads the complete fixture task's receipts and checks the run,
+read effect, succeeded status, revocation and final result hash. Receipt drift
+turns a former match into unknown. Mismatched known
+outcomes count as mismatches. Failed dispatch, fallback, missing output and
+unknown or failing evaluators count as unknown. A changed source run, graph,
+rule file or registry refuses the review, leaving the observed request unknown.
+It never invokes the agent fallback.
 
 `report` rereads the committed evidence and checks the original digest, signed
 request and review, flow/rule/registry identity, preview route and derived agent
@@ -18,15 +29,18 @@ traces used for compilation are refused. Existing legacy journal events remain
 readable, but lack the source digest and therefore cannot pass this stricter
 report. All events in this bridge are tagged `fixture`.
 
-The report's `match` compares the committed agent outcome to a **reviewer-attested
-flow outcome label**. It is a local diagnostic, not an executed shadow outcome
-comparison. The catalog, collector, reviewer and fixture adapter are not an
-authenticated production request source. Every report sets `real_shadow_runs`
-to zero and `promotion_ready` to false. Live promotion still requires held-out
-replay, at least 200 independently verified real shadow runs with at least 99%
-agreement, canary controls and runtime gate enforcement, plus named approval
-for applicable side effects. Pallivra is a provisional name pending trademark
-and domain clearance.
+The report distinguishes `reviewer_attested` from `executed_fixture` flow
+outcomes and exposes the signed evaluator version, result digest and receipt
+IDs. The fixture adapter and evaluator bodies remain caller-controlled; their
+names and versions are assertions, not authenticated code identities. The
+catalog, collector and reviewer are also local evidence, not an authenticated
+production request source. The runtime gate in a fixture context is not proof
+that production loaded the same YAML version. Every report sets
+`real_shadow_runs` to zero and `promotion_ready` to false. Live promotion still
+requires held-out replay, at least 200 independently verified real shadow runs
+with at least 99% agreement, canary controls and runtime gate enforcement, plus
+named approval for applicable side effects. Pallivra is a provisional name
+pending trademark and domain clearance.
 
 The integration regression ingests an OTLP root and tool span into a real
 workspace, restarts the service, and checks the observation through the
