@@ -18,6 +18,8 @@ from ..catalog import loads
 from ..families import RevisionConflict
 from ..operations import ROLLED_BACK, IdempotencyConflict
 from ..opportunity_console import snapshot as opportunity_snapshot
+from ..flow_review_console import get_review as get_flow_review
+from ..flow_review_console import list_reviews as list_flow_reviews
 from .. import workflows as wfmod
 from .. import families as fammod
 
@@ -337,6 +339,15 @@ def build_router(svc) -> APIRouter:
         data = opportunity_snapshot(svc, agent=agent,
                                     since_ns=since)
         return ok(data)
+
+    @r.get("/flow-reviews")
+    def flow_reviews():
+        """Historical offline artifacts; never a lifecycle or promotion surface."""
+        return ok(list_flow_reviews(svc.catalog))
+
+    @r.get("/flow-reviews/{review_id}")
+    def flow_review(review_id: str):
+        return ok(get_flow_review(svc.catalog, review_id))
 
     @r.get("/agents")
     def agents():

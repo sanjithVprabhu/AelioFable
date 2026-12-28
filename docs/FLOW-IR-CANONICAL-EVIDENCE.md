@@ -68,5 +68,15 @@ recording time. Both recording and inspection always return
 registry and exact rule bytes for inspection. The artifact does not authenticate
 the source system, Python adapter bodies, or evaluator implementation, and it
 does not qualify as real shadow evidence. The report may contain retained
-argument constants, so it stays in the local catalog and is not exposed by the
-HTTP API.
+argument constants, so it stays in the local catalog and its raw report is not
+exposed by the HTTP API.
+
+The local console lists these artifacts at `/app/flow-reviews` and exposes a
+bounded, read-only summary through `GET /api/v1/flow-reviews` and
+`GET /api/v1/flow-reviews/{review_id}`. The summary omits retained arguments,
+tool results, rule text, and replay case payloads. It checks the immutable
+artifact digest on each read and labels the verdict as historical. Current
+evidence is **unknown** in the console: the exact rule bytes, registry and
+outcome evaluator used for a review are not available to that HTTP reader.
+Call `inspect_readonly_review` with those declarations to recheck current
+evidence. Neither surface changes lifecycle state or grants promotion credit.
