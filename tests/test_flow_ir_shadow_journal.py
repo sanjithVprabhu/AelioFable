@@ -123,6 +123,11 @@ def test_existing_v10_catalog_migrates_without_losing_runs(tmp_path):
     with catalog.tx() as db:
         db.execute("INSERT INTO runs(run_id, status, completeness, revision, "
                    "identity_source) VALUES ('existing-run', 'completed', 'complete', 1, 'test')")
+        # Recreate an actual v10 schema: later migrations add both tables and
+        # their append-only triggers. Merely changing meta leaves a hybrid DB.
+        db.execute("DROP TRIGGER flow_review_artifacts_no_update")
+        db.execute("DROP TRIGGER flow_review_artifacts_no_delete")
+        db.execute("DROP TABLE flow_review_artifacts")
         db.execute("DROP TRIGGER flow_shadow_events_no_update")
         db.execute("DROP TRIGGER flow_shadow_events_no_delete")
         db.execute("DROP TABLE flow_shadow_events")
@@ -130,8 +135,9 @@ def test_existing_v10_catalog_migrates_without_losing_runs(tmp_path):
     catalog.close()
 
     upgraded = Catalog(path)
-    assert upgraded.version() == 11
+    assert upgraded.version() == 12
     assert upgraded.q1("SELECT run_id FROM runs WHERE run_id='existing-run'")[0] == "existing-run"
+    assert upgraded.q1("SELECT name FROM sqlite_master WHERE name='flow_review_artifacts'")
     journal = ShadowJournal(upgraded, collector_key=COLLECTOR, reviewer_key=REVIEWER)
     _append(journal, _request(1))
     assert _report(journal)["denominator"] == 1
