@@ -191,8 +191,11 @@ def compile_readonly_from_runs(svc, run_ids: list[str], registry: Registry,
     """Produce an offline candidate from store-backed evidence or abstain."""
     try:
         start_registry_digest = registry_digest(registry)
+        start_revision = svc.catalog.revision()
         traces, digest = load_training_runs(svc, run_ids, registry, ask=ask,
                                             input_schema=input_schema)
+        if svc.catalog.revision() != start_revision:
+            raise ValueError("catalog changed while training evidence was read")
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         return CompileResult(blockers=[f"canonical training evidence unavailable: {exc}"])
     result = compile_readonly(traces, registry, rule_file, flow_id=flow_id,
@@ -200,6 +203,14 @@ def compile_readonly_from_runs(svc, run_ids: list[str], registry: Registry,
                               input_schema=input_schema, deadline_ms=deadline_ms)
     result.evidence_digest = digest
     result.registry_digest = start_registry_digest
+    try:
+        _, after_digest = load_training_runs(svc, run_ids, registry, ask=ask,
+                                             input_schema=input_schema)
+        if svc.catalog.revision() != start_revision or after_digest != digest:
+            raise ValueError("committed rows or catalog revision drifted")
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        result.blockers.append(f"committed training evidence changed: {exc}")
+        result.candidate_ready = False
     try:
         if registry_digest(registry) != start_registry_digest:
             result.blockers.append("tool registry changed during compilation")

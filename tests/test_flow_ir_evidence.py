@@ -3,6 +3,7 @@ import json
 from copy import deepcopy
 from types import SimpleNamespace
 
+import aelio.flow_ir_evidence as evidence_module
 from aelio.catalog import Catalog as SqliteCatalog
 from aelio.flow_ir_evidence import compile_readonly_from_runs
 from aelio.tools import Registry, ToolSpec
@@ -143,7 +144,7 @@ def test_sqlite_catalog_rows_are_bound_into_evidence_digest(tmp_path):
 
 def test_concurrent_catalog_revision_abstains():
     svc, registry = _setup()
-    revision = iter((1, 2))
+    revision = iter((1, 2, 3))
     svc.catalog.revision = lambda: next(revision)
     result = _compile(svc, registry)
     assert not result.candidate_ready
@@ -163,3 +164,37 @@ def test_registry_change_during_evidence_read_abstains():
     result = _compile(svc, registry)
     assert not result.candidate_ready
     assert "tool registry changed" in str(result.blockers)
+
+
+def test_training_row_change_during_compilation_abstains(monkeypatch):
+    svc, registry = _setup()
+    original = evidence_module.compile_readonly
+
+    def change_committed_output(*args, **kwargs):
+        result = original(*args, **kwargs)
+        svc.ingestor.events["run-1"][1]["result"] = json.dumps(
+            {"item": "item-1", "ready": False})
+        return result
+
+    monkeypatch.setattr(evidence_module, "compile_readonly", change_committed_output)
+    result = _compile(svc, registry)
+    assert not result.candidate_ready, result.to_dict()
+    assert "committed training evidence changed" in str(result.blockers)
+    assert result.to_dict()["promotion_ready"] is False
+
+
+def test_catalog_revision_change_during_compilation_abstains(monkeypatch):
+    svc, registry = _setup()
+    original = evidence_module.compile_readonly
+    revision = [1]
+    svc.catalog.revision = lambda: revision[0]
+
+    def change_revision(*args, **kwargs):
+        result = original(*args, **kwargs)
+        revision[0] += 1
+        return result
+
+    monkeypatch.setattr(evidence_module, "compile_readonly", change_revision)
+    result = _compile(svc, registry)
+    assert not result.candidate_ready, result.to_dict()
+    assert "committed training evidence changed" in str(result.blockers)

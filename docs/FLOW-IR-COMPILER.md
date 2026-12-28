@@ -20,6 +20,11 @@ sets `candidate_ready`. No result from this module authorizes promotion.
 
 Trace IDs and outcomes are caller-attested: this module cannot authenticate
 historical provenance or prove that the recorded result came from its trace.
+For committed canonical training runs, `compile_readonly_from_runs` derives the
+typed steps and explicit business outcomes from selected run and event rows.
+It checks the exact selected evidence digest and catalog revision again after
+compilation; a changed row or revision blocks `candidate_ready`. The digest
+does not authenticate the store or prove the original trace was truthful.
 It cannot infer branches, output-dependent conditions, model steps, Sage
 facts, or success from volume. The next independent check is held-out replay
 with a verified corpus (see [FLOW-IR-REPLAY.md](FLOW-IR-REPLAY.md)); real shadow
